@@ -31,6 +31,7 @@ type env struct {
 	svc     *Service
 	st      *store.Store
 	ws      *workspace.Workspace
+	cfg     *config.Settings
 	dir     string
 	mu      sync.Mutex
 	events  []string
@@ -89,7 +90,7 @@ func setup(t *testing.T) *env {
 		VideoRepo: video, VoiceRepo: voice, VideoPython: fakes("fake_python.sh"), VoiceBin: "/bin/echo",
 		ClaudeBin: fakes("fake_claude.sh"), Workspace: ws.Root, DefaultVoice: "narrator_mid",
 	}
-	e := &env{st: st, ws: ws, dir: root}
+	e := &env{st: st, ws: ws, dir: root, cfg: &settings}
 	t.Setenv("FAKE_CLAUDE_REPLY", reply(t, root, "ok.json", validScript, "Đã tạo script"))
 	e.svc = New(Deps{
 		Store: st, WS: ws, Settings: func() config.Settings { return settings }, Runner: runner.ExecRunner{},
@@ -407,6 +408,34 @@ func TestRenderTwiceKeepsEarlierFile(t *testing.T) {
 	}
 	if lb, _ := os.ReadFile(first.LogPath); !strings.Contains(string(lb), "history_shorts render") {
 		t.Fatal("first log truncated")
+	}
+}
+
+// A re-render uses the current default voice and music, and drops narration recorded with the old voice.
+func TestRerenderFollowsCurrentVoiceSetting(t *testing.T) {
+	e := setup(t)
+	id := e.create(t)
+	e.svc.Render(id)
+	e.svc.WaitIdle()
+	v, _ := e.st.GetVideo(id)
+
+	e.cfg.DefaultVoice = "giong_moi"
+	e.cfg.DefaultMusic = "nen.mp3"
+	stale := filepath.Join(workspace.VoiceDir(e.svc.videoDir(v)), "a.wav")
+	os.MkdirAll(filepath.Dir(stale), 0o755)
+	os.WriteFile(stale, []byte("old voice"), 0o644)
+
+	e.svc.Render(id)
+	e.svc.WaitIdle()
+	v, _ = e.st.GetVideo(id)
+	if v.VoiceProfile != "giong_moi" || v.Music != "nen.mp3" {
+		t.Fatalf("video not updated to current settings: voice=%q music=%q", v.VoiceProfile, v.Music)
+	}
+	if _, err := os.Stat(stale); !os.IsNotExist(err) {
+		t.Fatal("narration recorded with the old voice was kept")
+	}
+	if r, _ := e.st.LatestRender(id, "render"); r.State != "DONE" {
+		t.Fatalf("re-render state %+v", r)
 	}
 }
 
