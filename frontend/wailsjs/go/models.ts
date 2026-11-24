@@ -9,6 +9,7 @@ export namespace config {
 	    workspace: string;
 	    default_voice: string;
 	    default_music: string;
+	    music_volume: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -24,6 +25,7 @@ export namespace config {
 	        this.workspace = source["workspace"];
 	        this.default_voice = source["default_voice"];
 	        this.default_music = source["default_music"];
+	        this.music_volume = source["music_volume"];
 	    }
 	}
 

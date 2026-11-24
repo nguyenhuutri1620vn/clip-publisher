@@ -24,6 +24,7 @@ func TestDefaults(t *testing.T) {
 		Workspace:    "/Users/x/ClipPublisher",
 		DefaultVoice: "narrator_mid",
 		DefaultMusic: "",
+		MusicVolume:  DefaultMusicVolume,
 	}
 	if got != want {
 		t.Fatalf("got %+v\nwant %+v", got, want)

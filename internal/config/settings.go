@@ -21,7 +21,12 @@ type Settings struct {
 	Workspace    string `json:"workspace"`
 	DefaultVoice string `json:"default_voice"`
 	DefaultMusic string `json:"default_music"`
+	// MusicVolume is the --music-volume passed to make_video.py (0 to 2; the tool's own default is 0.6).
+	MusicVolume float64 `json:"music_volume"`
 }
+
+// DefaultMusicVolume keeps background music under the narration.
+const DefaultMusicVolume = 0.25
 
 const settingsKey = "settings"
 
@@ -39,6 +44,7 @@ func Defaults(home string, lookPath func(string) (string, error)) Settings {
 		ClaudeBin:    claude,
 		Workspace:    filepath.Join(home, "ClipPublisher"),
 		DefaultVoice: "narrator_mid",
+		MusicVolume:  DefaultMusicVolume,
 	}
 }
 
@@ -92,6 +98,9 @@ func Load(st *store.Store, defaults Settings) (Settings, error) {
 	pick(&out.Workspace, saved.Workspace)
 	pick(&out.DefaultVoice, saved.DefaultVoice)
 	out.DefaultMusic = saved.DefaultMusic
+	if saved.MusicVolume > 0 { // 0 means "never saved" here; "no music" is the empty default_music
+		out.MusicVolume = saved.MusicVolume
+	}
 	return out, nil
 }
 
