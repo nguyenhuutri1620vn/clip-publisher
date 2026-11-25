@@ -262,7 +262,9 @@ Chat sửa script (F6.2): Claude nhận thêm `images` hiện tại và có th�
 
 - App **tự chọn** ảnh đầu tiên và chủ kênh đổi ở bước duyệt, thay vì bắt chọn từng ảnh trước (PRD mục 9 ghi "chủ kênh chọn trong 3–5 ảnh"; ở đây vẫn chọn được, chỉ là có mặc định).
 - Cho phép CC BY-SA kèm ghi chú; loại NC/ND.
-- Ảnh thật cũng được tách chiều sâu để chạy parallax (chỉ dịch các lớp, không thêm nội dung). Ảnh thật không có grain.
+- *(Sửa khi lập kế hoạch A)* Ảnh thật vẫn có grain mịn của theme (≤ 2.5 %, không đổi nội dung ảnh), vì muốn bỏ grain riêng cho ảnh thật thì phải thêm mask ở cả đường render tĩnh lẫn living.
+- *(Sửa khi lập kế hoạch A)* `planes` chỉ dùng được với `fit: fill`. Ảnh thật trong khung hiện vật (`frame`) di chuyển như một lớp duy nhất theo camera và có hạt bay; nếu tách lớp thì ảnh sẽ trượt ra khỏi khung. Muốn có parallax cho ảnh thật thì phải dùng `fill`.
+- *(Sửa khi lập kế hoạch A)* `continue`/`push_in` chỉ dùng trên slide `living`. Không commit ví dụ có ảnh vào make-video-free; test tự tạo ảnh tổng hợp.
 - Không tìm thấy ảnh thật → tự chuyển sang AI, có ghi chú trên thẻ.
 - Sinh ảnh dùng chung hàng đợi với render (1 job nặng một lúc).
 - Schema make-video-free tăng lên `"2.5"`, milestone M13, Phụ lục A.8 (trên nền `develop`).
