@@ -18,7 +18,7 @@
 - **No shell** (C4): Go uses `runner.Cmd{Name, Args}`, and Python uses `subprocess.run([...])` with `shell=False`.
 - **Nothing is ever overwritten:** `gen` and `depth` refuse an existing output path (exit 2, `@error output exists: <path>`).
 - **User-visible errors in Vietnamese** (Go side). Python messages are English, and Go maps them.
-- **One heavy job at a time** (C6): a `fetch`, `gen` or `depth` run goes through the existing `internal/jobs` queue like a render.
+- **One heavy job at a time** (C6): every `fetch`, `gen` and `depth` run goes through the service's existing in-memory `renderQ` (a `jobs.Queue`), like a render.
 - **Disk:** the model files live under `~/ClipPublisher/models/` (`flux-schnell-q4/`, about 9.6 GB after quantising) plus the Hugging Face cache. Quantising downloads the full FLUX weights once (about 33 GB in `~/.cache/huggingface`). The app never deletes that cache; after `fetch`, Settings shows the cache size and tells the owner they may clear it themselves.
 - Automated tests never load a model or touch the network. Real-model tests are marked `@pytest.mark.model` and are skipped unless `IMAGEKIT_MODEL_TESTS=1`.
 
@@ -40,7 +40,7 @@
 
 ## Review Focus
 
-1. **Running `gen` while another `gen` is still running** (two jobs racing). The queue runs them in order, and a second click does not start a second model in 16 GB of RAM. → Task 5 test `TestHeavyJobsQueueSerially`.
+1. **Running `fetch` (or later `gen`) while a render is running.** The work goes through `renderQ` in order, and never loads a model next to a render in 16 GB of RAM. → Task 5 test `TestHeavyJobsQueueSerially`.
 2. **The model is not downloaded yet and the owner clicks "Tạo lại AI".** The app shows a Vietnamese error pointing to Settings → "Tải model ảnh"; there is no Python traceback and the job does not hang. → Task 5 test `TestGenWithoutModelMapsError`, Task 3 test `test_gen_without_model_reports_error`.
 3. **A cancelled `fetch` halfway through a multi-GB download.** The process group is killed and a partial `flux-schnell-q4/` is not treated as present. → Task 3 test `test_doctor_ignores_partial_model_dir` (fetch writes to `flux-schnell-q4.partial/`, then renames).
 4. **A non-RGB input to `depth`** (CMYK/grayscale JPEG, or a 6000 px photo). It is converted to RGB and limited to a 2400 px long side, and the planes keep the input aspect ratio. → Task 2 test `test_depth_input_modes_and_size`.
@@ -185,31 +185,27 @@ Vietnamese lacquer painting (sơn mài), gold leaf and crushed eggshell inlay, d
 - [ ] **Step 4: Run** `go test ./... && go vet ./...`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(imagekit): Go wrapper, settings path and doctor row`.
 
-### Task 5: Heavy-job queue kinds and the "Tải model ảnh" action
+### Task 5: Heavy work on the render queue, and the "Tải model ảnh" action
 
 **Files:**
-- Modify:
-  - `internal/jobs/queue.go`: new job kinds `fetch_models`, `gen_image`, `depth_image` share the single heavy lane with `render`. Read the file: if the queue already runs every kind sequentially, only add the kinds; otherwise route these kinds to the render lane.
-  - `internal/store/schema.sql` and `jobs.go`: kind values; the migration pattern as existing.
-  - `internal/service`: `FetchModels(ctx) (jobID int64, err error)` enqueues a `FetchCmd` run whose progress is published like render progress.
-  - `app.go`: bound methods `FetchImageModels() (int64, error)` and `ImageModelStatus() (imagekit.DoctorOut, error)`.
-  - `frontend/src/components/Settings.tsx`:
-    - the imagekit path field;
-    - a "Tải model ảnh (~45 GB lần đầu)" button, disabled while running, showing step progress;
-    - the status line "Model ảnh: đã sẵn sàng / chưa tải";
-    - the HF cache size, with the note "Bạn có thể tự xoá thư mục ~/.cache/huggingface sau khi tải xong để lấy lại dung lượng".
-  - Then run `wails generate module`.
-- Test: `internal/jobs/queue_test.go`, `internal/service/service_test.go`
+- Modify: `internal/service/` — new file `images_models.go`: `FetchModels() error` enqueues on the existing in-memory `s.renderQ` (`jobs.Queue.Enqueue(key, fn)`; key `"models"`), so it never overlaps a render. **No row in the `jobs` table** (`jobs.video_id` is NOT NULL and this job has no video). Progress is published with `s.d.Emit("models:progress", {step, k, n, done, error})`. `CancelModels()` cancels it. `ImageModelStatus(ctx) (imagekit.DoctorOut, error)`.
+- Modify: `app.go` — bound `FetchImageModels() error`, `CancelImageModels() error`, `ImageModelStatus() (imagekit.DoctorOut, error)`; then `wails generate module`.
+- Modify: `frontend/src/components/Settings.tsx`:
+  - the imagekit path field;
+  - the button "Tải model ảnh (~45 GB lần đầu)", which turns into "Huỷ" while running and shows the step progress from `models:progress`;
+  - the status line "Model ảnh: đã sẵn sàng / chưa tải";
+  - the HF cache size, with the note "Bạn có thể tự xoá thư mục ~/.cache/huggingface sau khi tải xong để lấy lại dung lượng".
+- Test: `internal/service/service_test.go` (or `images_models_test.go`)
 
 **Interfaces:**
-- Consumes: `imagekit.FetchCmd`, `imagekit.Run[imagekit.DoctorOut]`, `imagekit.DoctorCmd`.
-- Produces: `service.FetchModels`, and the job kinds `"fetch_models" | "gen_image" | "depth_image"` that Plan C uses for `gen_image`/`depth_image`.
+- Consumes: `imagekit.FetchCmd`, `imagekit.DoctorCmd`, `imagekit.Run`.
+- Produces: `Service.FetchModels`, `Service.CancelModels`, `Service.ImageModelStatus`, and the convention that **all imagekit work runs on `s.renderQ`**, which Plan C reuses for per-video image jobs.
 
 - [ ] **Step 1: Write failing tests:**
-  - `TestHeavyJobsQueueSerially`: enqueue a render, `gen_image` and `depth_image` with a runner fake that records start/end → no overlap in time, in FIFO order.
-  - `TestFetchModelsPublishesProgress`: a fake imagekit `fetch` → the service progress events include `flux 1/2` and `depth 2/2`, and the job ends `done`.
-  - `TestFetchModelsCancelKillsGroup`: cancelling during the fake's sleep → the job is `canceled` (reuse the `sleeper.sh` pattern).
-- [ ] **Step 2: Run** `go test ./internal/jobs/ ./internal/service/`. Expected: FAIL.
+  - `TestHeavyJobsQueueSerially`: start a render (fake python that sleeps) and `FetchModels` (fake imagekit that records start/end times in a temp file) → the recorded intervals do not overlap, in FIFO order.
+  - `TestFetchModelsPublishesProgress`: the emitted `models:progress` events include `flux 1/2` and `depth 2/2`, then `done: true`.
+  - `TestFetchModelsCancelKillsGroup`: `CancelModels` during the fake's sleep gives an emitted `error: "Đã huỷ"`, and the process group is dead (reuse the `assertDead` pattern from `internal/runner/runner_test.go`).
+- [ ] **Step 2: Run** `go test ./internal/service/`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** `go test ./... && go vet ./... && (cd frontend && npm run build)`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(settings): download image models from the app`.
