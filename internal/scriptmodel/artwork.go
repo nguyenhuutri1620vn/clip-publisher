@@ -103,3 +103,25 @@ func (s *Script) WithArtworkReplaced(name, replacement string) ([]byte, error) {
 	}
 	return s.render(slides)
 }
+
+// SlideArtwork lists the artwork names one slide's layers use, in order, each once.
+func (s *Script) SlideArtwork(id string) []string {
+	i, err := s.index(id)
+	if err != nil {
+		return nil
+	}
+	_, layers, _ := sceneLayers(s.slides[i])
+	var out []string
+	seen := map[string]bool{}
+	for _, l := range layers {
+		var v struct {
+			Type string `json:"type"`
+			Name string `json:"name"`
+		}
+		if json.Unmarshal(l, &v) == nil && v.Type == "artwork" && v.Name != "" && !seen[v.Name] {
+			seen[v.Name] = true
+			out = append(out, v.Name)
+		}
+	}
+	return out
+}

@@ -81,7 +81,7 @@ func (s *Service) generator() (*scriptgen.Generator, error) {
 		Timeout: s.d.ClaudeTimeout, MaxRepairs: maxRepairs, Catalog: catalog, ArtworkLimit: set.MaxNewArtwork}, nil
 }
 
-var stepLabel = map[string]string{"script": "Tạo script", "chat": "Sửa bằng Claude"}
+var stepLabel = map[string]string{"script": "Tạo script", "chat": "Sửa bằng Claude", "artwork": "Vẽ lại hình"}
 
 // runClaude queues a Claude job; onCancel is the status the video returns to when canceled.
 func (s *Service) runClaude(videoID int64, kind string, req scriptgen.Request, onCancel store.Status) {

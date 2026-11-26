@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"clip-publisher/internal/artgen"
 	"clip-publisher/internal/media"
 	"clip-publisher/internal/photos"
 	"clip-publisher/internal/pipeline"
@@ -103,6 +104,7 @@ func (s *Service) Detail(videoID int64) (VideoDetail, error) {
 	}
 	previewDir := filepath.Dir(workspace.PreviewMP4Path(dir, v.CurrentVersion))
 	chosen, _ := photos.Index(dir)
+	logged, _ := artgen.ReadLog(artworkDir(dir))
 	for i, sl := range sc.Slides {
 		n := notes.Slides[sl.ID]
 		dto := SlideDTO{ID: sl.ID, Title: sl.Title, Subtitle: sl.Subtitle, Narration: sl.Narration,
@@ -116,6 +118,7 @@ func (s *Service) Detail(videoID int64) (VideoDetail, error) {
 		}
 		dto.PhotoQueries = n.PhotoQueries
 		dto.Photos = chosen[sl.ID]
+		dto.Artwork = slideArtwork(videoID, dir, sc, sl.ID, logged)
 		if i < len(starts) {
 			dto.StartSec = starts[i]
 		}

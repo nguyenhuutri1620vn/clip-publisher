@@ -70,6 +70,16 @@ type SlideDTO struct {
 	RawJSON      string       `json:"rawJson"`
 	PhotoQueries []string     `json:"photoQueries"`
 	Photos       []photos.Ref `json:"photos"`
+	Artwork      []ArtworkDTO `json:"artwork"`
+}
+
+// ArtworkDTO is one of the video's own drawings shown on a slide card.
+type ArtworkDTO struct {
+	Name       string `json:"name"`
+	Title      string `json:"title"`
+	PreviewURL string `json:"previewUrl"`
+	Failed     bool   `json:"failed"`
+	Reason     string `json:"reason"`
 }
 
 // VersionDTO is one script version.

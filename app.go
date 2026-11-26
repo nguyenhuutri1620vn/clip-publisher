@@ -201,6 +201,11 @@ func (a *App) PickPhoto(id int64, slideID string, cand photos.Candidate) error {
 	return a.call(func() error { return a.svc.PickPhoto(id, slideID, cand) })
 }
 
+// RedrawArtwork has Claude draw one of the video's own artworks again, with optional feedback.
+func (a *App) RedrawArtwork(id int64, name, feedback string) error {
+	return a.call(func() error { return a.svc.RedrawArtwork(id, name, feedback) })
+}
+
 func (a *App) Preview(id int64) error { return a.call(func() error { return a.svc.Preview(id) }) }
 func (a *App) Render(id int64) error  { return a.call(func() error { return a.svc.Render(id) }) }
 func (a *App) Retry(id int64) error   { return a.call(func() error { return a.svc.Retry(id) }) }

@@ -142,6 +142,26 @@ export namespace scriptmodel {
 
 export namespace service {
 	
+	export class ArtworkDTO {
+	    name: string;
+	    title: string;
+	    previewUrl: string;
+	    failed: boolean;
+	    reason: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ArtworkDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.title = source["title"];
+	        this.previewUrl = source["previewUrl"];
+	        this.failed = source["failed"];
+	        this.reason = source["reason"];
+	    }
+	}
 	export class ProgressDTO {
 	    step: string;
 	    voiceDone: number;
@@ -212,6 +232,7 @@ export namespace service {
 	    rawJson: string;
 	    photoQueries: string[];
 	    photos: photos.Ref[];
+	    artwork: ArtworkDTO[];
 	
 	    static createFrom(source: any = {}) {
 	        return new SlideDTO(source);
@@ -234,6 +255,7 @@ export namespace service {
 	        this.rawJson = source["rawJson"];
 	        this.photoQueries = source["photoQueries"];
 	        this.photos = this.convertValues(source["photos"], photos.Ref);
+	        this.artwork = this.convertValues(source["artwork"], ArtworkDTO);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

@@ -70,6 +70,10 @@ export function Preview(arg1) {
   return window['go']['main']['App']['Preview'](arg1);
 }
 
+export function RedrawArtwork(arg1, arg2, arg3) {
+  return window['go']['main']['App']['RedrawArtwork'](arg1, arg2, arg3);
+}
+
 export function Render(arg1) {
   return window['go']['main']['App']['Render'](arg1);
 }

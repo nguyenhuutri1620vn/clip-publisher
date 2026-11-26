@@ -173,6 +173,7 @@ function SlideCard({index, s, videoId, busy, warnings, current, onSeek}: CardPro
           </div>
         )}
         {(s.photos ?? []).map(p => <div key={p.sha256} className="slide-credit small dim">{p.credit}</div>)}
+        {(s.artwork ?? []).length > 0 && <ArtworkStrip items={s.artwork} videoId={videoId} busy={busy}/>}
         <div className="slide-meta">
           {s.sceneSummary && <span>Hình: {s.sceneSummary}</span>}
           {s.timeHint && <span>Kịch bản: {s.timeHint}</span>}
@@ -186,6 +187,44 @@ function SlideCard({index, s, videoId, busy, warnings, current, onSeek}: CardPro
         </div>
       </div>
       {s.previewUrl ? <img className="slide-png" src={s.previewUrl} alt={`Khung hình cảnh ${index}`}/> : <div/>}
+    </div>
+  );
+}
+
+function ArtworkStrip({items, videoId, busy}: {items: SlideDTO['artwork']; videoId: number; busy: boolean}) {
+  const [open, setOpen] = useState('');
+  const [note, setNote] = useState('');
+  const [sending, setSending] = useState(false);
+  const [err, setErr] = useState('');
+  const redraw = (name: string) => {
+    setSending(true); setErr('');
+    // Success emits video:changed; the drawing runs in the background (status "Đang vẽ hình").
+    api.RedrawArtwork(videoId, name, note.trim())
+      .then(() => { setOpen(''); setNote(''); })
+      .catch(e => setErr(errText(e)))
+      .finally(() => setSending(false));
+  };
+  return (
+    <div className="art-strip">
+      {items.map(a => a.failed ? (
+        <div key={'f-' + a.name} className="art-failed small dim">Không vẽ được “{a.title}”: {a.reason}</div>
+      ) : (
+        <figure key={a.name} className="art-item">
+          {a.previewUrl ? <img src={a.previewUrl} alt={a.title}/> : <div className="art-noimg small dim">Chưa có ảnh xem trước</div>}
+          <figcaption className="small">{a.title}</figcaption>
+          {open === a.name ? (
+            <div className="art-redraw">
+              <input type="text" value={note} placeholder="Góp ý (không bắt buộc)" aria-label="Góp ý cho Claude"
+                     onChange={e => setNote(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') redraw(a.name); }}/>
+              <button className="primary" disabled={sending || busy} onClick={() => redraw(a.name)}>Vẽ</button>
+              <button onClick={() => setOpen('')}>Huỷ</button>
+            </div>
+          ) : (
+            <button className="link" disabled={busy} onClick={() => { setOpen(a.name); setNote(''); setErr(''); }}>Vẽ lại</button>
+          )}
+        </figure>
+      ))}
+      {err && <div className="banner error">{err}</div>}
     </div>
   );
 }
