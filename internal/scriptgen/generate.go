@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"clip-publisher/internal/claudecli"
 	"clip-publisher/internal/config"
 	"clip-publisher/internal/runner"
 )
@@ -70,7 +71,7 @@ func (g *Generator) Generate(ctx context.Context, r Request, validate Validator)
 func (g *Generator) call(ctx context.Context, prompt string) (*Output, error) {
 	c := runner.Cmd{
 		Name:    g.Settings.ClaudeBin,
-		Args:    []string{"-p", "--output-format", "json", "--tools", "", "--no-session-persistence"},
+		Args:    append([]string(nil), claudecli.NoToolsArgs...),
 		Stdin:   prompt,
 		Dir:     os.TempDir(), // neutral cwd: no project CLAUDE.md pulled into the prompt
 		Env:     runner.ChildEnv(os.Environ(), filepath.Dir(g.Settings.ClaudeBin)),
