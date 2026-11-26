@@ -639,3 +639,59 @@ func TestDeleteDraftImportOnlyForgets(t *testing.T) {
 		t.Fatal("row not deleted")
 	}
 }
+
+func TestImportCopiesArtwork(t *testing.T) {
+	e := setup(t)
+	d := publishFinal(t, e, "co_loa", validScript)
+	os.MkdirAll(filepath.Join(d, "artwork", ".tmp"), 0o755)
+	os.WriteFile(filepath.Join(d, "artwork", "ngai_do.json"), []byte(`{"artwork":"1"}`), 0o644)
+	os.WriteFile(filepath.Join(d, "artwork", "Bad.json"), []byte(`{}`), 0o644)
+	os.WriteFile(filepath.Join(d, "artwork", ".tmp", "x.json"), []byte(`{}`), 0o644)
+	if n, err := e.svc.Import(); err != nil || n != 1 {
+		t.Fatalf("%d %v", n, err)
+	}
+	list, _ := e.svc.List()
+	v, _ := e.st.GetVideo(list[0].ID)
+	if v.CurrentVersion != 1 || !v.Editable {
+		t.Fatalf("%+v", v)
+	}
+	art := filepath.Join(e.ws.VideoDir(v.Slug), "artwork")
+	b, err := os.ReadFile(filepath.Join(art, "ngai_do.json"))
+	if err != nil || string(b) != `{"artwork":"1"}` {
+		t.Fatalf("not copied: %v", err)
+	}
+	entries, _ := os.ReadDir(art)
+	if len(entries) != 1 {
+		t.Fatalf("copied more than valid files: %v", entries)
+	}
+	if _, err := os.Stat(filepath.Join(d, "artwork", "ngai_do.json")); err != nil {
+		t.Fatal("final touched")
+	}
+}
+
+func TestRefreshKeepsDifferentArtwork(t *testing.T) {
+	e := setup(t)
+	d := publishFinal(t, e, "co_loa", validScript)
+	os.MkdirAll(filepath.Join(d, "artwork"), 0o755)
+	os.WriteFile(filepath.Join(d, "artwork", "ngai_do.json"), []byte(`{"v":1}`), 0o644)
+	e.svc.Import()
+	os.WriteFile(filepath.Join(d, "artwork", "ngai_do.json"), []byte(`{"v":2}`), 0o644)
+	os.WriteFile(filepath.Join(d, "artwork", "co_moi.json"), []byte(`{"v":3}`), 0o644)
+	os.WriteFile(filepath.Join(d, "script.json"), []byte(strings.Replace(validScript, "Nỏ thần", "Nỏ thần v2", 1)), 0o644)
+	if _, err := e.svc.Import(); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := e.svc.List()
+	v, _ := e.st.GetVideo(list[0].ID)
+	art := filepath.Join(e.ws.VideoDir(v.Slug), "artwork")
+	if b, _ := os.ReadFile(filepath.Join(art, "ngai_do.json")); string(b) != `{"v":1}` {
+		t.Fatalf("overwritten: %s", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(art, "co_moi.json")); string(b) != `{"v":3}` {
+		t.Fatal("new artwork not copied")
+	}
+	vs, _ := e.st.ListVersions(v.ID)
+	if len(vs) != 2 || vs[1].Summary != "Cập nhật từ final (hình ngai_do khác bản đã có, giữ bản cũ)" {
+		t.Fatalf("%+v", vs)
+	}
+}
