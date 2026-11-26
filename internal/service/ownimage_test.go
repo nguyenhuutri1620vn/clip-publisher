@@ -115,3 +115,15 @@ func TestOwnImageCopiedOnce(t *testing.T) {
 		t.Fatal("non-image accepted")
 	}
 }
+
+func TestOwnImageCreditTooLong(t *testing.T) {
+	e := setup(t)
+	id := e.create(t)
+	err := e.svc.UseOwnImage(id, "a", ownPNG(t, e.dir), "photo", strings.Repeat("Ả", 81))
+	if err == nil || err.Error() != "Nguồn ảnh dài quá 80 ký tự" {
+		t.Fatalf("%v", err)
+	}
+	if err := e.svc.UseOwnImage(id, "a", ownPNG(t, e.dir), "photo", strings.Repeat("Ả", 80)); err != nil {
+		t.Fatal(err)
+	}
+}

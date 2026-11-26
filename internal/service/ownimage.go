@@ -11,11 +11,15 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"clip-publisher/internal/photos"
 	"clip-publisher/internal/store"
 	"clip-publisher/internal/workspace"
 )
+
+// maxCreditRunes is make-video-free's limit on an image layer's credit.
+const maxCreditRunes = 80
 
 // maxOwnImage caps an image the owner brings (bigger files are almost always a mistake).
 const maxOwnImage = 50 << 20
@@ -25,6 +29,9 @@ const maxOwnImage = 50 << 20
 // claim slide). The file is copied into photos/ once; it is not added to the script's sources.
 func (s *Service) UseOwnImage(videoID int64, slideID, path, kind, credit string) error {
 	credit = strings.TrimSpace(credit)
+	if utf8.RuneCountInString(credit) > maxCreditRunes {
+		return errors.New("Nguồn ảnh dài quá 80 ký tự")
+	}
 	var fit string
 	switch kind {
 	case "photo":

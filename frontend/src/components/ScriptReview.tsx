@@ -179,7 +179,7 @@ function SlideCard({index, s, videoId, busy, warnings, current, onSeek}: CardPro
                 <option value="photo">Ảnh thật</option>
                 <option value="illustration" disabled={s.claim}>Tranh minh hoạ</option>
               </select>
-              <input type="text" value={ownCredit} onChange={e => setOwnCredit(e.target.value)}
+              <input type="text" value={ownCredit} maxLength={80} onChange={e => setOwnCredit(e.target.value)}
                      placeholder={ownKind === 'photo' ? 'Nguồn ảnh (bắt buộc)' : 'Nguồn (không bắt buộc)'} aria-label="Nguồn ảnh"/>
               <button disabled={photoBusy || busy} onClick={useOwn}>Chọn tệp…</button>
             </div>
