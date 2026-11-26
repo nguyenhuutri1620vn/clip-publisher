@@ -149,3 +149,16 @@ func TestAddRefIsIdempotentPerSHA(t *testing.T) {
 		t.Fatalf("want 1 ref, got %+v", idx["hook"])
 	}
 }
+
+func TestShortCreditCut(t *testing.T) {
+	if got := ShortCredit(Candidate{Author: "Tác giả A", License: "CC BY-SA 4.0"}); got != "Ảnh: Tác giả A / Wikimedia, CC BY-SA 4.0" {
+		t.Fatalf("%q", got)
+	}
+	if got := ShortCredit(Candidate{License: "Public domain"}); got != "Ảnh: không rõ tác giả / Wikimedia, Public domain" {
+		t.Fatalf("%q", got)
+	}
+	long := ShortCredit(Candidate{Author: strings.Repeat("Nguyễn ", 20), License: "CC BY 4.0"})
+	if n := len([]rune(long)); n != 80 || !strings.HasSuffix(long, "…") {
+		t.Fatalf("%d %q", n, long)
+	}
+}

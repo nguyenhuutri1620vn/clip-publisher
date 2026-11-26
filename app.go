@@ -206,6 +206,11 @@ func (a *App) RedrawArtwork(id int64, name, feedback string) error {
 	return a.call(func() error { return a.svc.RedrawArtwork(id, name, feedback) })
 }
 
+// RemovePhoto takes the placed photo out of a slide (its source stays cited).
+func (a *App) RemovePhoto(id int64, slideID string) error {
+	return a.call(func() error { return a.svc.RemovePhoto(id, slideID) })
+}
+
 func (a *App) Preview(id int64) error { return a.call(func() error { return a.svc.Preview(id) }) }
 func (a *App) Render(id int64) error  { return a.call(func() error { return a.svc.Render(id) }) }
 func (a *App) Retry(id int64) error   { return a.call(func() error { return a.svc.Retry(id) }) }

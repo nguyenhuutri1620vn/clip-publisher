@@ -41,6 +41,8 @@ export function Preview(arg1:number):Promise<void>;
 
 export function RedrawArtwork(arg1:number,arg2:string,arg3:string):Promise<void>;
 
+export function RemovePhoto(arg1:number,arg2:string):Promise<void>;
+
 export function Render(arg1:number):Promise<void>;
 
 export function RestoreVersion(arg1:number,arg2:number):Promise<void>;

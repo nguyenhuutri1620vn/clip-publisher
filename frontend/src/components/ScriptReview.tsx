@@ -100,6 +100,13 @@ function SlideCard({index, s, videoId, busy, warnings, current, onSeek}: CardPro
       .finally(() => setPhotoBusy(false));
   };
 
+  const removePhoto = () => {
+    setPhotoBusy(true); setPhotoErr('');
+    api.RemovePhoto(videoId, s.id)
+      .catch(e => setPhotoErr(errText(e)))
+      .finally(() => setPhotoBusy(false));
+  };
+
   const open = () => {
     setTitle(s.title); setSubtitle(s.subtitle); setNarration(s.narration);
     setJson(JSON.stringify(JSON.parse(s.rawJson), null, 2));
@@ -172,7 +179,16 @@ function SlideCard({index, s, videoId, busy, warnings, current, onSeek}: CardPro
             )}
           </div>
         )}
-        {(s.photos ?? []).map(p => <div key={p.sha256} className="slide-credit small dim">{p.credit}</div>)}
+        {s.photoUrl && (
+          <div className="slide-photo">
+            <img src={s.photoUrl} alt="Ảnh trong cảnh"/>
+            <div className="slide-photo-side">
+              {(s.photos ?? []).map(p => <div key={p.sha256} className="slide-credit small dim">{p.credit}</div>)}
+              <button className="link" disabled={busy || photoBusy} onClick={removePhoto}>Bỏ ảnh</button>
+            </div>
+          </div>
+        )}
+        {!photoOpen && photoErr && <div className="banner error">{photoErr}</div>}
         {(s.artwork ?? []).length > 0 && <ArtworkStrip items={s.artwork} videoId={videoId} busy={busy}/>}
         <div className="slide-meta">
           {s.sceneSummary && <span>Hình: {s.sceneSummary}</span>}

@@ -31,6 +31,8 @@ type Ref struct {
 	File    string `json:"file"`
 	Credit  string `json:"credit"`
 	PageURL string `json:"pageUrl"`
+	// Prev is the slide's scene before the first photo was placed in it ("Bỏ ảnh" restores it).
+	Prev json.RawMessage `json:"prev,omitempty"`
 }
 
 // Download fetches cand.FullURL into dir/photos/<sha256>.<ext>. It refuses files above 10 MB and
@@ -122,6 +124,37 @@ func AddRef(dir, slideID string, ref Ref) error {
 		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(indexPath(dir)), 0o755); err != nil {
+		return err
+	}
+	return workspace.WriteFileAtomic(indexPath(dir), b)
+}
+
+// ShortCredit is the credit drawn under a photo in the video: "Ảnh: <author> / Wikimedia,
+// <licence>", at most 80 characters (cut with "…").
+func ShortCredit(c Candidate) string {
+	author := c.Author
+	if author == "" {
+		author = "không rõ tác giả"
+	}
+	s := fmt.Sprintf("Ảnh: %s / Wikimedia, %s", author, c.License)
+	if r := []rune(s); len(r) > 80 {
+		s = string(r[:79]) + "…"
+	}
+	return s
+}
+
+// RemoveRefs forgets every photo recorded for slideID (the files stay).
+func RemoveRefs(dir, slideID string) error {
+	m, err := Index(dir)
+	if err != nil {
+		return err
+	}
+	if _, ok := m[slideID]; !ok {
+		return nil
+	}
+	delete(m, slideID)
+	b, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
 		return err
 	}
 	return workspace.WriteFileAtomic(indexPath(dir), b)

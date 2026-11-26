@@ -333,6 +333,9 @@ button.destructive { background: var(--red); color: #fff; border-color: transpar
 .photo-card { margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .photo-card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-sm); }
 .slide-credit { margin-top: 4px; }
+.slide-photo { margin-top: 8px; display: flex; gap: 10px; align-items: flex-start; }
+.slide-photo img { width: 132px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-sm); }
+.slide-photo-side { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .art-strip { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
 .art-item { margin: 0; width: 132px; display: flex; flex-direction: column; gap: 4px; }
 .art-item img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #1a0d08; border-radius: var(--r-sm); }

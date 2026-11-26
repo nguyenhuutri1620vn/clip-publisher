@@ -118,6 +118,9 @@ func (s *Service) Detail(videoID int64) (VideoDetail, error) {
 		}
 		dto.PhotoQueries = n.PhotoQueries
 		dto.Photos = chosen[sl.ID]
+		if refs := chosen[sl.ID]; len(refs) > 0 {
+			dto.PhotoURL = media.FileURL(videoID, refs[len(refs)-1].File)
+		}
 		dto.Artwork = slideArtwork(videoID, dir, sc, sl.ID, logged)
 		if i < len(starts) {
 			dto.StartSec = starts[i]

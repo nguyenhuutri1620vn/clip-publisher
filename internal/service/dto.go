@@ -70,6 +70,7 @@ type SlideDTO struct {
 	RawJSON      string       `json:"rawJson"`
 	PhotoQueries []string     `json:"photoQueries"`
 	Photos       []photos.Ref `json:"photos"`
+	PhotoURL     string       `json:"photoUrl"` // the newest image placed in the slide
 	Artwork      []ArtworkDTO `json:"artwork"`
 }
 
