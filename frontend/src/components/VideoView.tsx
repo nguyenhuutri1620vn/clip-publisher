@@ -41,7 +41,8 @@ export default function VideoView({id, onGone, onDelete}: {id: number; onGone: (
 
   const v = d.video;
   const act = (p: Promise<unknown>) => p.then(() => setErr('')).catch(e => setErr(errText(e)));
-  const busy = v.status === 'RENDERING' || v.status === 'GENERATING_SCRIPT';
+  const writing = v.status === 'GENERATING_SCRIPT' || v.status === 'DRAWING_ARTWORK';
+  const busy = v.status === 'RENDERING' || writing;
   const doneRenders = d.renders.filter(r => r.kind === 'render' && r.state === 'DONE');
 
   return (
@@ -81,9 +82,9 @@ export default function VideoView({id, onGone, onDelete}: {id: number; onGone: (
               <div style={{marginTop: 8}}><button onClick={() => act(api.Retry(id))}>Thử lại</button></div>
             </div>
           )}
-          {v.status === 'GENERATING_SCRIPT' && <RenderProgress kind="claude" progress={progress} log={[]}/>}
+          {writing && <RenderProgress kind="claude" progress={progress} log={[]} detail={v.status === 'DRAWING_ARTWORK' ? v.statusDetail || 'Đang vẽ hình' : ''}/>}
           {v.status === 'RENDERING' && <RenderProgress kind="render" progress={progress} log={log}/>}
-          {v.status !== 'RENDERING' && v.status !== 'GENERATING_SCRIPT' && (
+          {v.status !== 'RENDERING' && !writing && (
             <Player renders={doneRenders} slides={d.slides} currentVersion={d.currentVersion} poster={v.thumbUrl}
                     onSlide={setCurrentSlide} seekRef={seekRef}/>
           )}

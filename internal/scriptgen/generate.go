@@ -38,12 +38,18 @@ type Generator struct {
 	Timeout    time.Duration
 	MaxRepairs int
 	OnStart    func(pgid int) // optional: lets the caller record the running Claude process
+
+	Catalog      string // theme artwork list sent after the contract ("" = none)
+	ArtworkLimit int
+	// Prepare runs after each Claude reply and before validate (draws new artwork); nil = skip.
+	Prepare func(ctx context.Context, out *Output) error
 }
 
 // Generate asks Claude, validates, and feeds errors back up to MaxRepairs times.
 func (g *Generator) Generate(ctx context.Context, r Request, validate Validator) (*Output, error) {
 	var last *Output
 	var errs []string
+	r.Catalog, r.ArtworkLimit = g.Catalog, g.ArtworkLimit
 	for round := 0; round <= g.MaxRepairs; round++ {
 		out, err := g.call(ctx, BuildPrompt(g.Contract, g.Examples, r))
 		if err != nil {
@@ -54,6 +60,11 @@ func (g *Generator) Generate(ctx context.Context, r Request, validate Validator)
 			return nil, err
 		}
 		out.Script = pretty
+		if g.Prepare != nil {
+			if err := g.Prepare(ctx, out); err != nil {
+				return nil, err
+			}
+		}
 		last = out
 		errs, err = validate(ctx, out.Script)
 		if err != nil {

@@ -76,8 +76,9 @@ func (s *Service) generator() (*scriptgen.Generator, error) {
 	if err != nil {
 		return nil, err
 	}
+	catalog, _ := scriptgen.LoadArtworkCatalog(set.VideoRepo) // no library: no catalog, nothing to draw from
 	return &scriptgen.Generator{Runner: s.d.Runner, Settings: set, Contract: contract, Examples: examples,
-		Timeout: s.d.ClaudeTimeout, MaxRepairs: maxRepairs}, nil
+		Timeout: s.d.ClaudeTimeout, MaxRepairs: maxRepairs, Catalog: catalog, ArtworkLimit: set.MaxNewArtwork}, nil
 }
 
 var stepLabel = map[string]string{"script": "Tạo script", "chat": "Sửa bằng Claude"}
@@ -125,6 +126,7 @@ func (s *Service) claudeJob(ctx context.Context, videoID int64, kind string, req
 	}
 	gen.OnStart = onStart
 	dir := s.videoDir(v)
+	s.prepareArtwork(gen, &req, v, dir, onStart)
 	var warns []string
 	out, err := gen.Generate(ctx, req, func(ctx context.Context, script []byte) ([]string, error) {
 		errs, w, err := s.validate(ctx, dir, script)

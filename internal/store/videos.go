@@ -10,6 +10,7 @@ type Status string
 const (
 	StatusDraft            Status = "DRAFT"
 	StatusGeneratingScript Status = "GENERATING_SCRIPT"
+	StatusDrawingArtwork   Status = "DRAWING_ARTWORK"
 	StatusScriptReview     Status = "SCRIPT_REVIEW"
 	StatusRendering        Status = "RENDERING"
 	StatusReady            Status = "READY"

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Fake "python" for service tests. Routes:
 #   -m history_shorts validate --script S      → prints $FAKE_VALIDATE_OUT, exits $FAKE_VALIDATE_EXIT
+#        (FAKE_VALIDATE_FAIL_ONCE=<file>: fails once, while <file> does not exist)
 #   -m history_shorts render ... --out O --preview → writes <dir O>/slides/01.png
 #   -m history_shorts artwork check --help   → prints usage with --dir
 #   -m history_shorts artwork check --dir D --name N → "N: ok", or ERROR lines when D/N.json is
@@ -15,6 +16,11 @@ for a in "$@"; do
   prev="$a"
 done
 if [ "$1" = "-m" ] && [ "$3" = "validate" ]; then
+  # FAKE_VALIDATE_FAIL_ONCE=<file>: the first validate (while <file> is missing) fails.
+  if [ -n "$FAKE_VALIDATE_FAIL_ONCE" ] && [ ! -f "$FAKE_VALIDATE_FAIL_ONCE" ]; then
+    touch "$FAKE_VALIDATE_FAIL_ONCE"
+    echo "ERROR script.json › slides[0].title: too long"; exit 3
+  fi
   [ -n "$FAKE_VALIDATE_OUT" ] && printf '%s\n' "$FAKE_VALIDATE_OUT"
   echo "0 errors, 0 warnings"
   exit ${FAKE_VALIDATE_EXIT:-0}

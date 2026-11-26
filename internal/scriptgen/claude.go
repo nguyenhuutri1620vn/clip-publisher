@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"clip-publisher/internal/artgen"
 	"clip-publisher/internal/claudecli"
 	"clip-publisher/internal/scriptmodel"
 )
@@ -14,6 +15,8 @@ type Output struct {
 	Script  json.RawMessage   `json:"script"`
 	Notes   scriptmodel.Notes `json:"notes"`
 	Summary string            `json:"summary"`
+	// NewArtwork are drawings Claude asks for; the script already names them.
+	NewArtwork []artgen.Spec `json:"new_artwork"`
 }
 
 // ParseEnvelope unwraps `claude -p --output-format json` output (see claudecli.ParseEnvelope).

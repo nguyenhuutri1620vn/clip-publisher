@@ -19,16 +19,18 @@ function useTicker(base: number) {
   return (now - start) / 1000;
 }
 
-export default function RenderProgress({kind, progress, log}: {kind: 'claude' | 'render'; progress: ProgressDTO | null; log: string[]}) {
+export default function RenderProgress({kind, progress, log, detail}: {kind: 'claude' | 'render'; progress: ProgressDTO | null; log: string[]; detail?: string}) {
   const elapsed = useTicker(progress?.elapsedSec ?? 0);
 
   if (kind === 'claude') {
     return (
       <div className="progress-card">
-        <div className="progress-title">Claude đang viết script…</div>
+        <div className="progress-title">{detail || 'Claude đang viết script…'}</div>
         <div className="bigtime">{fmtDuration(elapsed) || '0:00'}</div>
         <p className="dim small" style={{margin: 0}}>
-          Thường mất 1–3 phút. Script sai cấu trúc sẽ được gửi lại cho Claude sửa, tối đa 3 lần.
+          {detail
+            ? 'Claude vẽ những đồ vật, tình tiết mà thư viện chưa có, 2 hình một lúc, mỗi hình 1–3 phút. Hình hỏng sẽ dùng hình có sẵn.'
+            : 'Thường mất 1–3 phút. Script sai cấu trúc sẽ được gửi lại cho Claude sửa, tối đa 3 lần.'}
         </p>
       </div>
     );

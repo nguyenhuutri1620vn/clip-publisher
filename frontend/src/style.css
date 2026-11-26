@@ -163,7 +163,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .badge.READY::before { background: var(--green); }
 .badge.FAILED { color: var(--red); }
 .badge.FAILED::before { background: var(--red); }
-.badge.RENDERING::before, .badge.GENERATING_SCRIPT::before { background: var(--orange); animation: pulse 1.4s ease-in-out infinite; }
+.badge.RENDERING::before, .badge.GENERATING_SCRIPT::before, .badge.DRAWING_ARTWORK::before { background: var(--orange); animation: pulse 1.4s ease-in-out infinite; }
 .badge.SCRIPT_REVIEW::before { background: var(--accent); }
 .tag { font-size: 10px; border-radius: 4px; padding: 0 5px; background: var(--segment-bg); color: var(--label-2); }
 

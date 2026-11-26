@@ -2,6 +2,7 @@ package scriptgen
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 
 	"clip-publisher/internal/scriptmodel"
@@ -17,6 +18,10 @@ type Request struct {
 	Chat        []workspace.ChatMessage
 	Instruction string
 	Errors      []string
+
+	Catalog      string // theme artwork, one "name — title — description" per line
+	ArtworkLimit int    // most new drawings Claude may ask for
+	Drawn        string // artwork already drawn for this video (edits), one per line
 }
 
 const maxChat = 10
@@ -26,15 +31,22 @@ short videos in a lacquer-painting style. The owner writes scenes in Vietnamese 
   CẢNH n / Thời gian / Hình ảnh / Chữ trên hình / Lời đọc
 
 Reply with ONE JSON object and nothing else (no prose, no code fences):
-{"script": <the complete script.json>, "notes": {"slides": {"<slide id>": {"note": "...", "time_hint": "..."}}}, "summary": "<one short Vietnamese sentence describing what you did or changed>"}
+{"script": <the complete script.json>, "notes": {"slides": {"<slide id>": {"note": "...", "time_hint": "..."}}}, "summary": "<one short Vietnamese sentence describing what you did or changed>", "new_artwork": [<drawings to make, see below; [] when none>]}
 
 Rules:
-- "schema_version": "2.4". Follow the CONTRACT exactly; use only layer types, templates, roles and fields it defines.
+- "schema_version": "2.5". Follow the CONTRACT exactly; use only layer types, templates, roles and fields it defines.
 - Characters: match each person's sex. Women use the ancient_female roles (leader, general, general_alt, boat_crew).
   Men use the warrior_male roles: viet_general / viet_soldier for Vietnamese men, northern_general / northern_soldier
   for northern (Chinese) invaders. Never draw a man with a female role. Each kit accepts only its own props.
 - "Chữ trên hình" -> slide "title" (short) and "subtitle"; "Lời đọc" -> "narration" (Vietnamese, max 600 chars).
-- "Hình ảnh" -> the closest "scene" built from the CONTRACT's templates/layers, plus a fitting "motion" and "transition".
+- "Hình ảnh" -> a "scene" built from the CONTRACT's templates, layers, characters and artwork, plus a fitting "motion" and "transition".
+- Artwork: use an ARTWORK CATALOG item ({"type": "artwork", "name": ...}) when it truly fits. When "Hình ảnh" names a specific
+  object, building or incident the catalog lacks, do NOT pick the nearest thing: declare a new drawing in "new_artwork" and use its
+  "name" in an "artwork" layer right away. Each entry: {"name": "<new name, ^[a-z0-9_]{1,40}$, not a catalog name>",
+  "title": "<Vietnamese>", "brief": "<English: what to draw, shapes, materials, pose; no text, no faces>", "plane": "far|mid|near",
+  "size": "<e.g. about 300 wide, 340 tall>", "motion": "<none, or flicker/wave/sway/rise/pulse and on which part>",
+  "slides": ["<slide ids using it>"], "fallback": "<a catalog name used if drawing fails, or null to drop the layer>"}.
+  Generic things (torches, clouds, flags, banners) reuse the catalog or layers. People are never artwork: use characters.
 - "Thời gian" goes ONLY into notes.slides.<id>.time_hint (verbatim, e.g. "0:04 – 0:12"); never into the script. Slide length comes from the voice.
 - Each slide "id" is a Vietnamese slug without diacritics matching ^[a-z0-9][a-z0-9_-]{0,31}$, unique.
 - A narration must be speakable in 0.3–14 seconds (about 40 syllables max); a slide lasts at most 15 s. Split long scenes.
@@ -66,6 +78,13 @@ func BuildPrompt(contract string, examples []string, r Request) string {
 		b.WriteString("\n\n" + fixRules)
 	}
 	w("CONTRACT", contract)
+	if r.Catalog != "" {
+		limit := r.ArtworkLimit
+		w("ARTWORK CATALOG", r.Catalog+fmt.Sprintf("\n\n(\"new_artwork\": at most %d new drawings for this video.)", limit))
+	}
+	if r.Drawn != "" {
+		w("ARTWORK ALREADY DRAWN FOR THIS VIDEO (usable by name, never declare again)", r.Drawn)
+	}
 	for _, ex := range examples {
 		w("EXAMPLE script.json", ex)
 	}
