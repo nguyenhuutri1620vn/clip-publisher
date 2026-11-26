@@ -28,7 +28,7 @@ export default function Settings() {
 
   if (!s) return <div className="page dim">Đang tải…</div>;
 
-  const set = (k: keyof S, v: string) => { setS(config.Settings.createFrom({...s, [k]: v})); setMsg(''); };
+  const set = (k: keyof S, v: string | number | boolean) => { setS(config.Settings.createFrom({...s, [k]: v})); setMsg(''); };
   const save = () => api.SaveSettings(s)
     .then(() => { setMsg('Đã lưu'); setErr(''); loadLists(); })
     .catch(e => setErr(errText(e)));
@@ -69,6 +69,21 @@ export default function Settings() {
               <option value="">Không có nhạc</option>
               {music.map(m => <option key={m} value={m}>{m}</option>)}
             </select>
+          </label>
+        </div>
+
+        <div className="group">
+          <label className="group-row">
+            <span>Số hình vẽ mới tối đa mỗi video</span>
+            <input type="number" min={0} max={30} value={s.max_new_artwork}
+                   onChange={e => set('max_new_artwork', Math.max(0, Math.floor(Number(e.target.value) || 0)))}/>
+            <span className="hint small dim">Claude vẽ thêm đồ vật, tình tiết mà thư viện chưa có. 0 = không vẽ.</span>
+          </label>
+          <label className="group-row">
+            <span>Cho Claude tự xem lại hình</span>
+            <input type="checkbox" checked={s.artwork_self_review}
+                   onChange={e => set('artwork_self_review', e.target.checked)}/>
+            <span className="hint small dim">Mỗi hình tốn thêm một lần gọi Claude để sửa chỗ chưa rõ.</span>
           </label>
         </div>
 

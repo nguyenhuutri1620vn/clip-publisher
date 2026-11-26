@@ -9,6 +9,8 @@ export namespace config {
 	    workspace: string;
 	    default_voice: string;
 	    default_music: string;
+	    max_new_artwork: number;
+	    artwork_self_review: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -24,6 +26,8 @@ export namespace config {
 	        this.workspace = source["workspace"];
 	        this.default_voice = source["default_voice"];
 	        this.default_music = source["default_music"];
+	        this.max_new_artwork = source["max_new_artwork"];
+	        this.artwork_self_review = source["artwork_self_review"];
 	    }
 	}
 

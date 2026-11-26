@@ -24,6 +24,9 @@ func TestDefaults(t *testing.T) {
 		Workspace:    "/Users/x/ClipPublisher",
 		DefaultVoice: "narrator_mid",
 		DefaultMusic: "",
+
+		MaxNewArtwork:     8,
+		ArtworkSelfReview: true,
 	}
 	if got != want {
 		t.Fatalf("got %+v\nwant %+v", got, want)
@@ -106,5 +109,38 @@ func TestFindClaudeProbesUserDirs(t *testing.T) {
 	}
 	if Defaults(home, lookFail).ClaudeBin != filepath.Join(local, "claude") {
 		t.Fatal("Defaults does not use FindClaude")
+	}
+}
+
+func TestSettingsArtworkDefaults(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	def := Defaults("/Users/x", lookOK)
+	if def.MaxNewArtwork != 8 || !def.ArtworkSelfReview {
+		t.Fatalf("fresh %+v", def)
+	}
+	st.SetSetting("settings", `{"default_voice":"narrator_deep"}`) // saved before the keys existed
+	got, _ := Load(st, def)
+	if got.MaxNewArtwork != 8 || !got.ArtworkSelfReview {
+		t.Fatalf("no keys %+v", got)
+	}
+	got.MaxNewArtwork, got.ArtworkSelfReview = 3, false
+	if err := Save(st, got); err != nil {
+		t.Fatal(err)
+	}
+	again, _ := Load(st, def)
+	if again.MaxNewArtwork != 3 || again.ArtworkSelfReview {
+		t.Fatalf("round trip %+v", again)
+	}
+	st.SetSetting("settings", `{"max_new_artwork":0}`)
+	if z, _ := Load(st, def); z.MaxNewArtwork != 0 {
+		t.Fatalf("zero means draw nothing: %+v", z)
+	}
+	st.SetSetting("settings", `{"max_new_artwork":-2}`)
+	if n, _ := Load(st, def); n.MaxNewArtwork != 8 {
+		t.Fatalf("negative → default: %+v", n)
 	}
 }

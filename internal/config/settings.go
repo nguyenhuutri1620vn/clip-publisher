@@ -21,7 +21,15 @@ type Settings struct {
 	Workspace    string `json:"workspace"`
 	DefaultVoice string `json:"default_voice"`
 	DefaultMusic string `json:"default_music"`
+
+	// MaxNewArtwork caps the artwork Claude draws for one video (0 = draw nothing).
+	MaxNewArtwork int `json:"max_new_artwork"`
+	// ArtworkSelfReview lets Claude look at each drawing's preview once and fix it.
+	ArtworkSelfReview bool `json:"artwork_self_review"`
 }
+
+// DefaultMaxNewArtwork is the default cap on new artwork per video.
+const DefaultMaxNewArtwork = 8
 
 const settingsKey = "settings"
 
@@ -39,6 +47,9 @@ func Defaults(home string, lookPath func(string) (string, error)) Settings {
 		ClaudeBin:    claude,
 		Workspace:    filepath.Join(home, "ClipPublisher"),
 		DefaultVoice: "narrator_mid",
+
+		MaxNewArtwork:     DefaultMaxNewArtwork,
+		ArtworkSelfReview: true,
 	}
 }
 
@@ -92,6 +103,18 @@ func Load(st *store.Store, defaults Settings) (Settings, error) {
 	pick(&out.Workspace, saved.Workspace)
 	pick(&out.DefaultVoice, saved.DefaultVoice)
 	out.DefaultMusic = saved.DefaultMusic
+	// Keys added later: absent in an older saved file → keep the default.
+	var extra struct {
+		MaxNewArtwork     *int  `json:"max_new_artwork"`
+		ArtworkSelfReview *bool `json:"artwork_self_review"`
+	}
+	_ = json.Unmarshal([]byte(raw), &extra)
+	if extra.MaxNewArtwork != nil && *extra.MaxNewArtwork >= 0 {
+		out.MaxNewArtwork = *extra.MaxNewArtwork
+	}
+	if extra.ArtworkSelfReview != nil {
+		out.ArtworkSelfReview = *extra.ArtworkSelfReview
+	}
 	return out, nil
 }
 
