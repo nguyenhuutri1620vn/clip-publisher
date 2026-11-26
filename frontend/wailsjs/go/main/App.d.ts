@@ -9,6 +9,8 @@ export function Cancel(arg1:number):Promise<void>;
 
 export function Chat(arg1:number,arg2:string):Promise<void>;
 
+export function ChooseOwnImage(arg1:number,arg2:string,arg3:string,arg4:string):Promise<void>;
+
 export function CreateVideo(arg1:string,arg2:string,arg3:string):Promise<number>;
 
 export function Delete(arg1:number):Promise<void>;

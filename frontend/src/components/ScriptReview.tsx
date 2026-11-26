@@ -100,6 +100,17 @@ function SlideCard({index, s, videoId, busy, warnings, current, onSeek}: CardPro
       .finally(() => setPhotoBusy(false));
   };
 
+  const [ownKind, setOwnKind] = useState<'photo' | 'illustration'>('photo');
+  const [ownCredit, setOwnCredit] = useState('');
+  const useOwn = () => {
+    if (ownKind === 'photo' && !ownCredit.trim()) { setPhotoErr('Ảnh thật cần ghi nguồn'); return; }
+    if (ownKind === 'illustration' && s.claim) { setPhotoErr('Cảnh có dữ kiện lịch sử không dùng được tranh minh hoạ'); return; }
+    setPhotoBusy(true); setPhotoErr('');
+    api.ChooseOwnImage(videoId, s.id, ownKind, ownCredit.trim())
+      .then(() => setOwnCredit(''))
+      .catch(e => setPhotoErr(errText(e)))
+      .finally(() => setPhotoBusy(false));
+  };
   const removePhoto = () => {
     setPhotoBusy(true); setPhotoErr('');
     api.RemovePhoto(videoId, s.id)
@@ -162,6 +173,16 @@ function SlideCard({index, s, videoId, busy, warnings, current, onSeek}: CardPro
                 Gợi ý: {(s.photoQueries ?? []).map(q => <button key={q} className="link" onClick={() => setPhotoQ(q)}>{q}</button>)}
               </div>
             )}
+            <div className="own-image">
+              <span className="small">Dùng ảnh của tôi:</span>
+              <select value={ownKind} onChange={e => setOwnKind(e.target.value as 'photo' | 'illustration')} aria-label="Loại ảnh">
+                <option value="photo">Ảnh thật</option>
+                <option value="illustration" disabled={s.claim}>Tranh minh hoạ</option>
+              </select>
+              <input type="text" value={ownCredit} onChange={e => setOwnCredit(e.target.value)}
+                     placeholder={ownKind === 'photo' ? 'Nguồn ảnh (bắt buộc)' : 'Nguồn (không bắt buộc)'} aria-label="Nguồn ảnh"/>
+              <button disabled={photoBusy || busy} onClick={useOwn}>Chọn tệp…</button>
+            </div>
             {photoErr && <div className="banner error">{photoErr}</div>}
             {cands && cands.length === 0 && (
               <div className="dim small">Không tìm thấy ảnh cho “{photoQ}”. Thử từ khóa khác.</div>

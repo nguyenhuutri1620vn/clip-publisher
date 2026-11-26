@@ -211,6 +211,25 @@ func (a *App) RemovePhoto(id int64, slideID string) error {
 	return a.call(func() error { return a.svc.RemovePhoto(id, slideID) })
 }
 
+// ChooseOwnImage asks for a PNG/JPEG file and places it on a slide as a photo (credit required)
+// or an illustration. A cancelled dialog does nothing.
+func (a *App) ChooseOwnImage(id int64, slideID, kind, credit string) error {
+	if kind == "photo" && strings.TrimSpace(credit) == "" {
+		return errors.New("Ảnh thật cần ghi nguồn")
+	}
+	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Title:   "Chọn ảnh cho cảnh",
+		Filters: []runtime.FileFilter{{DisplayName: "Ảnh (PNG, JPEG)", Pattern: "*.png;*.jpg;*.jpeg"}},
+	})
+	if err != nil {
+		return err
+	}
+	if path == "" {
+		return nil
+	}
+	return a.call(func() error { return a.svc.UseOwnImage(id, slideID, path, kind, credit) })
+}
+
 func (a *App) Preview(id int64) error { return a.call(func() error { return a.svc.Preview(id) }) }
 func (a *App) Render(id int64) error  { return a.call(func() error { return a.svc.Render(id) }) }
 func (a *App) Retry(id int64) error   { return a.call(func() error { return a.svc.Retry(id) }) }

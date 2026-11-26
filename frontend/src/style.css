@@ -336,6 +336,8 @@ button.destructive { background: var(--red); color: #fff; border-color: transpar
 .slide-photo { margin-top: 8px; display: flex; gap: 10px; align-items: flex-start; }
 .slide-photo img { width: 132px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-sm); }
 .slide-photo-side { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.own-image { margin-top: 8px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.own-image input { flex: 1; min-width: 140px; }
 .art-strip { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
 .art-item { margin: 0; width: 132px; display: flex; flex-direction: column; gap: 4px; }
 .art-item img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #1a0d08; border-radius: var(--r-sm); }
