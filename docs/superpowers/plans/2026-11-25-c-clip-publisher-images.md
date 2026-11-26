@@ -1,3 +1,5 @@
+> **SUPERSEDED 2026-11-26:** the owner dropped local AI images. Do not execute. See `docs/superpowers/specs/2026-11-26-claude-drawn-artwork-design.md` and plans `2026-11-26-d-…` / `2026-11-26-e-…`.
+
 # Plan C — clip-publisher: image briefs, image fetching, scripts with images, review UI
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
