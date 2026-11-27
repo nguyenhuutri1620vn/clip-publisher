@@ -19,6 +19,7 @@ import (
 	"clip-publisher/internal/photos"
 	"clip-publisher/internal/pipeline"
 	"clip-publisher/internal/runner"
+	"clip-publisher/internal/scriptmodel"
 	"clip-publisher/internal/service"
 	"clip-publisher/internal/store"
 	"clip-publisher/internal/workspace"
@@ -199,6 +200,32 @@ func (a *App) FindPhotos(id int64, query string) ([]photos.Candidate, error) {
 // PickPhoto downloads the chosen photo for a slide and cites it in the script.
 func (a *App) PickPhoto(id int64, slideID string, cand photos.Candidate) error {
 	return a.call(func() error { return a.svc.PickPhoto(id, slideID, cand) })
+}
+
+// ClearVoice deletes the recorded voice of one slide ("" = every slide) so the next render records it again.
+func (a *App) ClearVoice(id int64, slideID string) error {
+	return a.call(func() error { return a.svc.ClearVoice(id, slideID) })
+}
+
+// EffectOptions lists the effects the video's script may use (read from make-video-free).
+func (a *App) EffectOptions(id int64) (pipeline.EffectOptions, error) {
+	var out pipeline.EffectOptions
+	err := a.call(func() error {
+		var e error
+		out, e = a.svc.EffectOptions(id)
+		return e
+	})
+	return out, err
+}
+
+// EditSlideEffects sets one slide's motion, transition, text fade, tone, particles and sounds.
+func (a *App) EditSlideEffects(id int64, slideID string, e scriptmodel.Effects) error {
+	return a.call(func() error { return a.svc.EditSlideEffects(id, slideID, e) })
+}
+
+// FixSlide applies the one-click fix a warning offers.
+func (a *App) FixSlide(id int64, slideID, fix string) error {
+	return a.call(func() error { return a.svc.FixSlide(id, slideID, fix) })
 }
 
 func (a *App) Preview(id int64) error { return a.call(func() error { return a.svc.Preview(id) }) }

@@ -37,6 +37,8 @@ Rules:
 - "Hình ảnh" -> the closest "scene" built from the CONTRACT's templates/layers, plus a fitting "motion" and "transition".
 - "Thời gian" goes ONLY into notes.slides.<id>.time_hint (verbatim, e.g. "0:04 – 0:12"); never into the script. Slide length comes from the voice.
 - Each slide "id" is a Vietnamese slug without diacritics matching ^[a-z0-9][a-z0-9_-]{0,31}$, unique.
+- Never write narration words in ALL CAPITALS (the voice engine reads "TRĨ" as English); capitals are fine in "title"/"tag".
+  Do not leave a single word alone before a [pause] either; emphasise with punctuation and word order instead.
 - A narration must be speakable in 0.3–14 seconds (about 40 syllables max); a slide lasts at most 15 s. Split long scenes.
 - Factual statements get "claim": true and "source" (index into "sources"). Fill "sources" with real citations you are confident exist.
   Append "[CẦN KIỂM TRA: <what to verify>]" to every source or detail (numbers, years, pages) you are not certain of.

@@ -1,5 +1,6 @@
-import {Fragment, useState} from 'react';
-import {api, Candidate, errText, fmtDuration, SlideDTO, VideoDetail} from '../api';
+import {Fragment, useEffect, useState} from 'react';
+import {api, Candidate, errText, fmtDuration, SlideDTO, VideoDetail, Warning} from '../api';
+import EffectsPanel, {effectsSummary} from './EffectsPanel';
 
 type Props = {
   d: VideoDetail;
@@ -9,6 +10,24 @@ type Props = {
   onError: (msg: string) => void;
   act: (p: Promise<unknown>) => Promise<unknown>;
 };
+
+/** A button that asks for a second click before it acts (deleting is not undoable here). */
+function ConfirmButton({label, confirm, disabled, className, onConfirm}: {
+  label: string; confirm: string; disabled?: boolean; className?: string; onConfirm: () => void;
+}) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), 4000);
+    return () => clearTimeout(t);
+  }, [armed]);
+  return (
+    <button className={`${className ?? ''} ${armed ? 'danger' : ''}`} disabled={disabled}
+            onClick={() => { if (armed) { setArmed(false); onConfirm(); } else setArmed(true); }}>
+      {armed ? confirm : label}
+    </button>
+  );
+}
 
 /** Highlights "[CẦN KIỂM TRA…]" / "[CẦN BỔ SUNG…]" markers so unverified facts are never missed. */
 export function Marked({text}: {text: string}) {
@@ -24,6 +43,7 @@ export default function ScriptReview({d, busy, currentSlide, onSeek, act}: Props
   const scriptWarnings = d.warnings.filter(w => !w.slideId);
   const slideWarnings = (id: string) => d.warnings.filter(w => w.slideId === id);
   const est = d.slides.reduce((t, s) => t + s.estSeconds + 0.8, 0);
+  const voiced = d.slides.filter(s => s.hasVoice).length;
 
   if (d.slides.length === 0) {
     return <div className="tab-body dim">Chưa có script.</div>;
@@ -34,6 +54,10 @@ export default function ScriptReview({d, busy, currentSlide, onSeek, act}: Props
       <div className="toolbar">
         <span className="dim small">{d.slides.length} cảnh · ước tính {fmtDuration(est)}</span>
         <span className="grow"/>
+        {voiced > 0 && (
+          <ConfirmButton label={`Xoá giọng đọc (${voiced} cảnh)`} confirm="Bấm lần nữa để xoá hết giọng đọc"
+                         disabled={busy} onConfirm={() => act(api.ClearVoice(d.video.id, ''))}/>
+        )}
         <button disabled={busy || previewRunning} onClick={() => act(api.Preview(d.video.id))}>
           {previewRunning ? 'Đang vẽ khung hình…' : 'Xem trước khung hình'}
         </button>
@@ -46,7 +70,7 @@ export default function ScriptReview({d, busy, currentSlide, onSeek, act}: Props
 
       {d.slides.map((s, i) => (
         <SlideCard key={s.id} index={i + 1} s={s} videoId={d.video.id} busy={busy}
-                   warnings={slideWarnings(s.id).map(w => w.message)}
+                   warnings={slideWarnings(s.id)}
                    current={s.id === currentSlide} onSeek={onSeek} act={act}/>
       ))}
 
@@ -63,12 +87,13 @@ export default function ScriptReview({d, busy, currentSlide, onSeek, act}: Props
 }
 
 type CardProps = {
-  index: number; s: SlideDTO; videoId: number; busy: boolean; warnings: string[]; current: boolean;
+  index: number; s: SlideDTO; videoId: number; busy: boolean; warnings: Warning[]; current: boolean;
   onSeek: (sec: number) => void; act: (p: Promise<unknown>) => Promise<unknown>;
 };
 
-function SlideCard({index, s, videoId, busy, warnings, current, onSeek}: CardProps) {
+function SlideCard({index, s, videoId, busy, warnings, current, onSeek, act}: CardProps) {
   const [editing, setEditing] = useState(false);
+  const [effectsOpen, setEffectsOpen] = useState(false);
   const [raw, setRaw] = useState(false);
   const [title, setTitle] = useState(s.title);
   const [subtitle, setSubtitle] = useState(s.subtitle);
@@ -142,7 +167,18 @@ function SlideCard({index, s, videoId, busy, warnings, current, onSeek}: CardPro
           </div>
         )}
         {s.note && <div className="note"><Marked text={s.note}/></div>}
-        {warnings.map((w, i) => <div key={i} className="note warn">{w}</div>)}
+        {warnings.map((w, i) => (
+          <div key={i} className="note warn">
+            {w.message}
+            {w.fix === 'soften_caps' && (
+              <button className="link fix" disabled={busy} onClick={() => act(api.FixSlide(videoId, s.id, w.fix!))}>
+                Viết thường các chữ này
+              </button>
+            )}
+          </div>
+        ))}
+        {effectsOpen && <EffectsPanel videoId={videoId} slideId={s.id} value={s.effects} busy={busy}
+                                      onClose={() => setEffectsOpen(false)}/>}
         {photoOpen && (
           <div className="photo-panel">
             <div className="photo-search">
@@ -176,12 +212,18 @@ function SlideCard({index, s, videoId, busy, warnings, current, onSeek}: CardPro
         <div className="slide-meta">
           {s.sceneSummary && <span>Hình: {s.sceneSummary}</span>}
           {s.timeHint && <span>Kịch bản: {s.timeHint}</span>}
-          {s.narration && <span>Voice ~{s.estSeconds.toFixed(0)}s</span>}
+          {s.narration && <span>Voice ~{s.estSeconds.toFixed(0)}s{s.hasVoice ? ' · đã thu' : ' · chưa thu'}</span>}
+          {effectsSummary(s.effects) && <span>Hiệu ứng: {effectsSummary(s.effects)}</span>}
           {s.claim && <span>Có khẳng định sự thật</span>}
           {s.startSec > 0 || index === 1 ? (
             <button className="link" onClick={() => onSeek(s.startSec)}>Xem cảnh này</button>
           ) : null}
           {!editing && <button className="link" disabled={busy} onClick={() => setPhotoOpen(o => !o)}>Tìm ảnh</button>}
+          {!editing && <button className="link" disabled={busy} onClick={() => setEffectsOpen(o => !o)}>Hiệu ứng</button>}
+          {s.hasVoice && (
+            <ConfirmButton className="link" label="Thu lại giọng" confirm="Bấm lần nữa để xoá giọng cảnh này"
+                           disabled={busy} onConfirm={() => act(api.ClearVoice(videoId, s.id))}/>
+          )}
           {!editing && <button className="link" disabled={busy} onClick={open}>Sửa</button>}
         </div>
       </div>

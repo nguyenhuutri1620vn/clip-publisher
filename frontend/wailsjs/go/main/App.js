@@ -10,12 +10,20 @@ export function Chat(arg1, arg2) {
   return window['go']['main']['App']['Chat'](arg1, arg2);
 }
 
+export function ClearVoice(arg1, arg2) {
+  return window['go']['main']['App']['ClearVoice'](arg1, arg2);
+}
+
 export function CreateVideo(arg1, arg2, arg3) {
   return window['go']['main']['App']['CreateVideo'](arg1, arg2, arg3);
 }
 
 export function Delete(arg1) {
   return window['go']['main']['App']['Delete'](arg1);
+}
+
+export function EditSlideEffects(arg1, arg2, arg3) {
+  return window['go']['main']['App']['EditSlideEffects'](arg1, arg2, arg3);
 }
 
 export function EditSlideRaw(arg1, arg2, arg3) {
@@ -26,8 +34,16 @@ export function EditSlideText(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['EditSlideText'](arg1, arg2, arg3, arg4, arg5);
 }
 
+export function EffectOptions(arg1) {
+  return window['go']['main']['App']['EffectOptions'](arg1);
+}
+
 export function FindPhotos(arg1, arg2) {
   return window['go']['main']['App']['FindPhotos'](arg1, arg2);
+}
+
+export function FixSlide(arg1, arg2, arg3) {
+  return window['go']['main']['App']['FixSlide'](arg1, arg2, arg3);
 }
 
 export function GetSettings() {

@@ -116,6 +116,8 @@ func (s *Service) Detail(videoID int64) (VideoDetail, error) {
 		}
 		dto.PhotoQueries = n.PhotoQueries
 		dto.Photos = chosen[sl.ID]
+		dto.Effects = sl.Effects
+		dto.HasVoice = pipeline.HasVoice(workspace.VoiceDir(dir), sl.ID)
 		if i < len(starts) {
 			dto.StartSec = starts[i]
 		}

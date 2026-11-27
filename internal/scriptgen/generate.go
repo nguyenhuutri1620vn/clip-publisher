@@ -12,6 +12,7 @@ import (
 
 	"clip-publisher/internal/config"
 	"clip-publisher/internal/runner"
+	"clip-publisher/internal/scriptmodel"
 )
 
 // Validator checks a script and returns validator errors (nil = valid).
@@ -52,7 +53,7 @@ func (g *Generator) Generate(ctx context.Context, r Request, validate Validator)
 		if err != nil {
 			return nil, err
 		}
-		out.Script = pretty
+		out.Script = softenNarration(pretty)
 		last = out
 		errs, err = validate(ctx, out.Script)
 		if err != nil {
@@ -100,6 +101,20 @@ func prettyJSON(raw json.RawMessage) (json.RawMessage, error) {
 	}
 	buf.WriteByte('\n')
 	return buf.Bytes(), nil
+}
+
+// softenNarration writes all-capital narration words in lower case, so the voice engine does not
+// read them as English; a script it cannot parse is left for the validator to report.
+func softenNarration(script json.RawMessage) json.RawMessage {
+	sc, err := scriptmodel.Parse(script)
+	if err != nil {
+		return script
+	}
+	out, changed, err := sc.WithSoftenedNarration("")
+	if err != nil || !changed {
+		return script
+	}
+	return out
 }
 
 func lastLine(s string) string {

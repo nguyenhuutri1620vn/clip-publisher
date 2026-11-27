@@ -63,14 +63,15 @@ func PendingVoices(voiceDir string, s *scriptmodel.Script) int {
 			continue
 		}
 		txt, err := os.ReadFile(filepath.Join(voiceDir, sl.ID+".txt"))
-		if err != nil || strings.TrimSpace(string(txt)) != strings.TrimSpace(sl.Narration) || !hasVoice(voiceDir, sl.ID) {
+		if err != nil || strings.TrimSpace(string(txt)) != strings.TrimSpace(sl.Narration) || !HasVoice(voiceDir, sl.ID) {
 			n++
 		}
 	}
 	return n
 }
 
-func hasVoice(dir, id string) bool {
+// HasVoice reports whether a recorded voice (wav or flac) exists for slide id in dir.
+func HasVoice(dir, id string) bool {
 	for _, ext := range []string{".wav", ".flac"} {
 		if _, err := os.Stat(filepath.Join(dir, id+ext)); err == nil {
 			return true

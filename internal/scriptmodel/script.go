@@ -18,16 +18,18 @@ type Slide struct {
 	Narration    string
 	Claim        bool
 	SceneSummary string
+	Effects      Effects
 	Raw          json.RawMessage
 }
 
 // Script is a parsed script.json.
 type Script struct {
-	Title   string
-	Sources []string
-	Slides  []Slide
-	top     *object
-	slides  []*object
+	SchemaVersion string
+	Title         string
+	Sources       []string
+	Slides        []Slide
+	top           *object
+	slides        []*object
 }
 
 type slideFields struct {
@@ -51,6 +53,9 @@ func Parse(data []byte) (*Script, error) {
 		return nil, fmt.Errorf("script.json không hợp lệ: %w", err)
 	}
 	s := &Script{top: top}
+	if raw, ok := top.vals["schema_version"]; ok {
+		_ = json.Unmarshal(raw, &s.SchemaVersion)
+	}
 	if raw, ok := top.vals["title"]; ok {
 		_ = json.Unmarshal(raw, &s.Title)
 	}
@@ -88,7 +93,7 @@ func Parse(data []byte) (*Script, error) {
 		s.slides = append(s.slides, obj)
 		s.Slides = append(s.Slides, Slide{
 			ID: f.ID, Title: f.Title, Subtitle: f.Subtitle, Narration: f.Narration, Claim: f.Claim,
-			SceneSummary: sceneSummary(f), Raw: rs,
+			SceneSummary: sceneSummary(f), Effects: parseEffects(rs), Raw: rs,
 		})
 	}
 	return s, nil
@@ -109,6 +114,12 @@ func sceneSummary(f slideFields) string {
 		return ""
 	}
 	return "layers: " + strings.Join(types, ", ")
+}
+
+// Has reports whether the script has a slide with this id.
+func (s *Script) Has(id string) bool {
+	_, err := s.index(id)
+	return err == nil
 }
 
 func (s *Script) index(id string) (int, error) {

@@ -2,6 +2,7 @@
 # Fake "python" for service tests. Routes:
 #   -m history_shorts validate --script S      → prints $FAKE_VALIDATE_OUT, exits $FAKE_VALIDATE_EXIT
 #   -m history_shorts render ... --out O --preview → writes <dir O>/slides/01.png
+#   -c <code>                                  → prints a small effect catalog (pipeline.CatalogCmd)
 #   tools/make_video.py --script S --work W --out O ... → prints make_video-like "$ " lines,
 #        writes O and O's report; $FAKE_MV_SLEEP sleeps before the render step; exits $FAKE_MV_EXIT
 out=""; work=""; preview=0
@@ -10,6 +11,10 @@ for a in "$@"; do
   [ "$a" = "--preview" ] && preview=1
   prev="$a"
 done
+if [ "$1" = "-c" ]; then
+  echo '{"MOTION_NAMES": ["none", "zoom_in", "push_in"], "V25_MOTIONS": ["push_in"], "TRANSITION_NAMES": ["cut", "fade"], "V25_TRANSITIONS": [], "TONE_NAMES": ["none", "warm"], "TEXT_IN_NAMES": ["none", "fade"], "PARTICLE_NAMES": ["none", "dust"], "V25_PARTICLE_NAMES": [], "SOUND_NAMES": ["gong", "wind"], "BED_SOUNDS": ["wind"], "HIT_SOUNDS": ["gong"], "MAX_SFX": 4, "MAX_PARTICLE_KINDS": 2, "SFX_GAIN_DB": [-24.0, 12.0], "BED_SECONDS": [0.5, 14.0], "IMAGE_SCHEMA_VERSION": "2.5"}'
+  exit 0
+fi
 if [ "$1" = "-m" ] && [ "$3" = "validate" ]; then
   [ -n "$FAKE_VALIDATE_OUT" ] && printf '%s\n' "$FAKE_VALIDATE_OUT"
   echo "0 errors, 0 warnings"

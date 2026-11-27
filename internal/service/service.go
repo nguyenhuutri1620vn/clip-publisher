@@ -49,6 +49,7 @@ type Service struct {
 	logTail  map[int64][]string
 	warnings map[string][]string // validator warnings by script path
 	vlocks   map[int64]*sync.Mutex
+	catalogs map[string]pipeline.EffectCatalog // effect names by make-video-free repo
 	// ownedProcess reports whether a process group left by a crashed run is ours to kill.
 	ownedProcess func(pgid int) bool
 }
@@ -76,7 +77,7 @@ func New(d Deps) *Service {
 	return &Service{
 		d: d, renderQ: jobs.NewQueue(), claudeQ: jobs.NewQueue(),
 		progress: map[int64]*ProgressDTO{}, logTail: map[int64][]string{}, warnings: map[string][]string{},
-		vlocks: map[int64]*sync.Mutex{}, ownedProcess: isPipelineGroup,
+		vlocks: map[int64]*sync.Mutex{}, catalogs: map[string]pipeline.EffectCatalog{}, ownedProcess: isPipelineGroup,
 	}
 }
 
