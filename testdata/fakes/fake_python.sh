@@ -1,6 +1,7 @@
 #!/bin/sh
 # Fake "python" for service tests. Routes:
-#   -m history_shorts validate --script S      → prints $FAKE_VALIDATE_OUT, exits $FAKE_VALIDATE_EXIT
+#   -m history_shorts validate --script S      → prints $FAKE_VALIDATE_OUT ({script} → base name of S),
+#        exits $FAKE_VALIDATE_EXIT
 #   -m history_shorts render ... --out O --preview → writes <dir O>/slides/01.png
 #   tools/make_video.py --script S --work W --out O ... → prints make_video-like "$ " lines,
 #        writes O and O's report; $FAKE_MV_SLEEP sleeps before the render step; exits $FAKE_MV_EXIT
@@ -11,7 +12,7 @@ for a in "$@"; do
   prev="$a"
 done
 if [ "$1" = "-m" ] && [ "$3" = "validate" ]; then
-  [ -n "$FAKE_VALIDATE_OUT" ] && printf '%s\n' "$FAKE_VALIDATE_OUT"
+  [ -n "$FAKE_VALIDATE_OUT" ] && printf '%s\n' "$FAKE_VALIDATE_OUT" | sed "s|{script}|$(basename "$5")|g"
   echo "0 errors, 0 warnings"
   exit ${FAKE_VALIDATE_EXIT:-0}
 fi

@@ -21,9 +21,7 @@ func (s *Service) summary(v store.Video) VideoSummary {
 		ThumbURL: media.ThumbURL(v.ID), QueuePos: s.renderQ.Position(renderKey(v.ID)),
 		Location: s.trashTarget(v)}
 	if r, err := s.d.Store.LatestRender(v.ID, "render"); err == nil && r.State == "DONE" {
-		if rep, err := pipeline.ReadReport(r.ReportPath); err == nil {
-			out.Duration = rep.TotalDuration
-		}
+		out.Duration = s.renderDuration(r.ReportPath)
 	}
 	if out.QueuePos < 0 && s.claudeQ.Position(claudeKey(v.ID)) >= 0 {
 		out.QueuePos = s.claudeQ.Position(claudeKey(v.ID))
@@ -140,29 +138,61 @@ func (s *Service) Detail(videoID int64) (VideoDetail, error) {
 	return d, nil
 }
 
-// validatorWarnings returns cached validate warnings for the current version (re-validated once
-// after a restart).
+// renderDuration is a finished render's total seconds, read from its report once.
+func (s *Service) renderDuration(reportPath string) float64 {
+	s.mu.Lock()
+	d, ok := s.durations[reportPath]
+	s.mu.Unlock()
+	if ok {
+		return d
+	}
+	rep, err := pipeline.ReadReport(reportPath)
+	if err != nil {
+		return 0 // not cached: the report may still appear
+	}
+	s.mu.Lock()
+	s.durations[reportPath] = rep.TotalDuration
+	s.mu.Unlock()
+	return rep.TotalDuration
+}
+
+// validatorWarnings returns cached validate warnings for the current version. After a restart
+// the cache is empty: validation then runs in the background (a Python start takes a second or
+// more) and the panel reloads through video:changed when it is done.
 func (s *Service) validatorWarnings(v store.Video) []string {
 	ver, err := s.d.Store.GetVersion(v.ID, v.CurrentVersion)
 	if err != nil {
 		return nil
 	}
+	path := ver.ScriptPath
 	s.mu.Lock()
-	w, ok := s.warnings[ver.ScriptPath]
-	s.mu.Unlock()
-	if ok {
+	defer s.mu.Unlock()
+	if w, ok := s.warnings[path]; ok {
 		return w
 	}
-	b, err := os.ReadFile(ver.ScriptPath)
-	if err != nil {
-		return nil
+	if !s.validating[path] {
+		s.validating[path] = true
+		go s.validateInBackground(v.ID, s.videoDir(v), path)
 	}
-	_, w, err = s.validate(context.Background(), s.videoDir(v), b)
+	return nil
+}
+
+func (s *Service) validateInBackground(videoID int64, dir, path string) {
+	defer func() {
+		s.mu.Lock()
+		delete(s.validating, path)
+		s.mu.Unlock()
+	}()
+	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil
+		return
+	}
+	_, w, err := s.validate(context.Background(), dir, b)
+	if err != nil {
+		return
 	}
 	s.mu.Lock()
-	s.warnings[ver.ScriptPath] = w
+	s.warnings[path] = w
 	s.mu.Unlock()
-	return w
+	s.changed(videoID)
 }

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"clip-publisher/internal/scriptmodel"
 )
@@ -55,26 +56,49 @@ func (p *Progress) Feed(line string) bool {
 	return true
 }
 
-// PendingVoices counts narrated slides whose voice must be (re)recorded in voiceDir.
+// PendingVoices counts narrated slides whose voice tools/make_video.py will (re)record in
+// voiceDir. It follows that script: export-narration rewrites <id>.txt only when its bytes
+// change, and a voice is pending when it is missing or older than its .txt.
 func PendingVoices(voiceDir string, s *scriptmodel.Script) int {
 	n := 0
 	for _, sl := range s.Slides {
 		if strings.TrimSpace(sl.Narration) == "" {
 			continue
 		}
-		txt, err := os.ReadFile(filepath.Join(voiceDir, sl.ID+".txt"))
-		if err != nil || strings.TrimSpace(string(txt)) != strings.TrimSpace(sl.Narration) || !hasVoice(voiceDir, sl.ID) {
+		txtPath := filepath.Join(voiceDir, sl.ID+".txt")
+		txt, err := os.ReadFile(txtPath)
+		if err != nil || string(txt) != narrationFile(sl.Narration) {
+			n++ // export-narration writes it now, newer than any voice
+			continue
+		}
+		st, err := os.Stat(txtPath)
+		voice, ok := voiceModTime(voiceDir, sl.ID)
+		if err != nil || !ok || voice.Before(st.ModTime()) {
 			n++
 		}
 	}
 	return n
 }
 
-func hasVoice(dir, id string) bool {
+// narrationFile is the .txt export-narration writes (history_shorts/narration.py file_bytes):
+// LF line endings, no trailing spaces or tabs per line, no leading or trailing blank lines, one
+// final LF. Unicode NFC is not applied; script text from JSON is already NFC in practice.
+func narrationFile(text string) string {
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	text = strings.ReplaceAll(text, "\r", "\n")
+	lines := strings.Split(text, "\n")
+	for i, l := range lines {
+		lines[i] = strings.TrimRight(l, " \t")
+	}
+	return strings.Trim(strings.Join(lines, "\n"), "\n") + "\n"
+}
+
+// voiceModTime is the mtime of the voice make_video.py checks: the first of <id>.wav, <id>.flac.
+func voiceModTime(dir, id string) (time.Time, bool) {
 	for _, ext := range []string{".wav", ".flac"} {
-		if _, err := os.Stat(filepath.Join(dir, id+ext)); err == nil {
-			return true
+		if st, err := os.Stat(filepath.Join(dir, id+ext)); err == nil && st.Mode().IsRegular() {
+			return st.ModTime(), true
 		}
 	}
-	return false
+	return time.Time{}, false
 }

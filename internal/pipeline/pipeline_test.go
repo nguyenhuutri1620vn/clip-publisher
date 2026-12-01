@@ -11,6 +11,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"clip-publisher/internal/config"
 	"clip-publisher/internal/runner"
@@ -146,6 +147,29 @@ func TestPendingVoices(t *testing.T) {
 	}}
 	if n := PendingVoices(dir, s); n != 2 {
 		t.Fatalf("pending %d", n)
+	}
+}
+
+// A voice older than its .txt is re-recorded by make_video.py even though the text matches, and
+// the .txt is compared the way export-narration normalises it.
+func TestPendingVoicesFollowsMakeVideo(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
+	write := func(name, body string, mod time.Time) {
+		p := filepath.Join(dir, name)
+		os.WriteFile(p, []byte(body), 0o644)
+		os.Chtimes(p, mod, mod)
+	}
+	write("stale.txt", "Lời\n", now)
+	write("stale.wav", "", now.Add(-time.Minute)) // recording failed after the text changed
+	write("tidy.txt", "Dòng một\nDòng hai\n", now.Add(-time.Minute))
+	write("tidy.wav", "", now)
+	s := &scriptmodel.Script{Slides: []scriptmodel.Slide{
+		{ID: "stale", Narration: "Lời"},
+		{ID: "tidy", Narration: "\nDòng một  \r\nDòng hai\t\n\n"},
+	}}
+	if n := PendingVoices(dir, s); n != 1 {
+		t.Fatalf("pending %d, want 1 (only stale)", n)
 	}
 }
 
