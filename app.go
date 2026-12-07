@@ -201,6 +201,9 @@ func (a *App) PickPhoto(id int64, slideID string, cand photos.Candidate) error {
 	return a.call(func() error { return a.svc.PickPhoto(id, slideID, cand) })
 }
 
+func (a *App) SetMusic(id int64, music string) error {
+	return a.call(func() error { return a.svc.SetMusic(id, music) })
+}
 func (a *App) Preview(id int64) error { return a.call(func() error { return a.svc.Preview(id) }) }
 func (a *App) Render(id int64) error  { return a.call(func() error { return a.svc.Render(id) }) }
 func (a *App) Retry(id int64) error   { return a.call(func() error { return a.svc.Retry(id) }) }

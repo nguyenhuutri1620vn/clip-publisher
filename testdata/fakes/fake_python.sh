@@ -4,9 +4,9 @@
 #   -m history_shorts render ... --out O --preview → writes <dir O>/slides/01.png
 #   tools/make_video.py --script S --work W --out O ... → prints make_video-like "$ " lines,
 #        writes O and O's report; $FAKE_MV_SLEEP sleeps before the render step; exits $FAKE_MV_EXIT
-out=""; work=""; preview=0
+out=""; work=""; music=""; preview=0
 for a in "$@"; do
-  case "$prev" in --out) out="$a";; --work) work="$a";; esac
+  case "$prev" in --out) out="$a";; --work) work="$a";; --music) music="$a";; esac
   [ "$a" = "--preview" ] && preview=1
   prev="$a"
 done
@@ -31,7 +31,7 @@ if [ "$1" = "tools/make_video.py" ]; then
   done
   [ -n "$FAKE_MV_SLEEP" ] && sleep "$FAKE_MV_SLEEP"
   echo "\$ python -m history_shorts audio-manifest --narration $work"
-  echo "\$ python -m history_shorts render --script x --out $out"
+  echo "\$ python -m history_shorts render --script x --out $out --music $music"
   if [ "${FAKE_MV_EXIT:-0}" != 0 ]; then echo "ERROR ffmpeg failed: boom"; exit $FAKE_MV_EXIT; fi
   mkdir -p "$(dirname "$out")"
   echo mp4 > "$out"

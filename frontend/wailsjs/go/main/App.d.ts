@@ -49,4 +49,6 @@ export function RunDoctor():Promise<Array<pipeline.Check>>;
 
 export function SaveSettings(arg1:config.Settings):Promise<void>;
 
+export function SetMusic(arg1:number,arg2:string):Promise<void>;
+
 export function StartupError():Promise<string>;
