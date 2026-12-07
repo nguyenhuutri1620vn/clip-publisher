@@ -66,6 +66,7 @@ type SlideDTO struct {
 	NeedsCheck   bool         `json:"needsCheck"`
 	EstSeconds   float64      `json:"estSeconds"`
 	PreviewURL   string       `json:"previewUrl"`
+	PreviewShot  string       `json:"previewShot"` // set when PreviewURL is a 2.6 shot contact sheet
 	StartSec     float64      `json:"startSec"`
 	RawJSON      string       `json:"rawJson"`
 	PhotoQueries []string     `json:"photoQueries"`

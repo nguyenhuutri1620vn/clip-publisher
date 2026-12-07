@@ -204,6 +204,7 @@ export namespace service {
 	    needsCheck: boolean;
 	    estSeconds: number;
 	    previewUrl: string;
+	    previewShot: string;
 	    startSec: number;
 	    rawJson: string;
 	    photoQueries: string[];
@@ -226,6 +227,7 @@ export namespace service {
 	        this.needsCheck = source["needsCheck"];
 	        this.estSeconds = source["estSeconds"];
 	        this.previewUrl = source["previewUrl"];
+	        this.previewShot = source["previewShot"];
 	        this.startSec = source["startSec"];
 	        this.rawJson = source["rawJson"];
 	        this.photoQueries = source["photoQueries"];

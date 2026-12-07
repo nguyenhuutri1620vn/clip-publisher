@@ -30,7 +30,9 @@ func ValidateCmd(s config.Settings, script string) runner.Cmd {
 	return hs(s, "validate", "--script", script)
 }
 
-// PreviewCmd draws the slide PNGs (no voice, no FFmpeg) into <dir of outMP4>/slides.
+// PreviewCmd draws the preview images (no voice, no FFmpeg) next to outMP4: one PNG per slide in
+// <dir>/slides/NN.png for a 2.0–2.5 script, or one contact sheet per animated shot in
+// <dir>/shots/<shot id>.png for a 2.6 script (no slide PNGs then).
 func PreviewCmd(s config.Settings, script, outMP4 string) runner.Cmd {
 	return hs(s, "render", "--script", script, "--out", outMP4, "--preview")
 }

@@ -45,9 +45,12 @@ func LoadContract(videoRepo string) (string, error) {
 	return data + "\n\n" + appA, nil
 }
 
-// examplePaths are the scripts shown to Claude, relative to make-video-free. The last one is the
-// warrior-kit fixture: no example video uses the male roles yet, so it shows their syntax.
+// examplePaths are the scripts shown to Claude, relative to make-video-free. co_loa is the schema
+// 2.6 pilot (animated shots, moves, camera, transitions), the shape new scripts should take; the
+// older examples show scenes and the female roles. The warrior-kit fixture shows the male roles'
+// syntax, since no example video uses them yet.
 var examplePaths = []string{
+	filepath.Join("examples", "co_loa", "script.json"),
 	filepath.Join("examples", "hai_ba_trung", "script.json"),
 	filepath.Join("examples", "vuong_trieu_nu", "script.json"),
 	filepath.Join("tests", "data", "warrior_script.json"),

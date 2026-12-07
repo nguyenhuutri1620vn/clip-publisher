@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"clip-publisher/internal/media"
@@ -109,10 +110,10 @@ func (s *Service) Detail(videoID int64) (VideoDetail, error) {
 			SceneSummary: sl.SceneSummary, Note: n.Note, TimeHint: n.TimeHint, Claim: sl.Claim,
 			NeedsCheck: scriptmodel.NeedsCheck(sl.Title + sl.Subtitle + sl.Narration),
 			EstSeconds: scriptmodel.EstimateNarrationSeconds(sl.Narration), RawJSON: string(sl.Raw)}
-		png := filepath.Join(previewDir, "slides", fmt.Sprintf("%02d.png", i+1))
-		if _, err := os.Stat(png); err == nil {
+		if png := previewPNG(previewDir, i, sl.Shot); png != "" {
 			rel, _ := filepath.Rel(dir, png)
 			dto.PreviewURL = media.FileURL(videoID, filepath.ToSlash(rel))
+			dto.PreviewShot = sl.Shot
 		}
 		dto.PhotoQueries = n.PhotoQueries
 		dto.Photos = chosen[sl.ID]
@@ -165,4 +166,23 @@ func (s *Service) validatorWarnings(v store.Video) []string {
 	s.warnings[ver.ScriptPath] = w
 	s.mu.Unlock()
 	return w
+}
+
+// previewPNG returns the preview image of slide i (0-based) if `render --preview` wrote one, else
+// "". A 2.0–2.5 script has one PNG per slide (slides/NN.png); a 2.6 script writes one contact
+// sheet per animated shot (shots/<shot id>.png), shown for every slide of that shot.
+func previewPNG(previewDir string, i int, shot string) string {
+	var png string
+	if shot != "" {
+		if filepath.Base(shot) != shot || strings.HasPrefix(shot, ".") {
+			return ""
+		}
+		png = filepath.Join(previewDir, "shots", shot+".png")
+	} else {
+		png = filepath.Join(previewDir, "slides", fmt.Sprintf("%02d.png", i+1))
+	}
+	if _, err := os.Stat(png); err != nil {
+		return ""
+	}
+	return png
 }

@@ -241,6 +241,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .note.warn::before { content: ""; }
 .slide-png { width: 72px; aspect-ratio: 9/16; border-radius: 5px; object-fit: cover; background: #000;
   box-shadow: 0 0 0 0.5px var(--separator); }
+.slide-png.sheet { aspect-ratio: auto; object-fit: contain; align-self: start; cursor: zoom-in; }
+.slide-sheet-full { grid-column: 1 / -1; width: 100%; border-radius: var(--r-md); background: #000; cursor: zoom-out; }
 .slide-edit { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .slide-edit textarea { min-height: 64px; resize: vertical; }
 .slide-edit textarea.json { font: 11px/1.5 var(--mono); min-height: 220px; }

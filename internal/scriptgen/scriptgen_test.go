@@ -72,12 +72,19 @@ func TestLoadExamples(t *testing.T) {
 	if err != nil || len(ex) != 2 || ex[1] != `{"role":"viet_general"}` {
 		t.Fatalf("male-role example not loaded: %v %v", ex, err)
 	}
+	os.MkdirAll(filepath.Join(repo, "examples", "co_loa"), 0o755)
+	os.WriteFile(filepath.Join(repo, "examples", "co_loa", "script.json"), []byte(`{"schema_version":"2.6"}`), 0o644)
+	ex, err = LoadExamples(repo)
+	if err != nil || len(ex) != 3 || ex[0] != `{"schema_version":"2.6"}` {
+		t.Fatalf("2.6 shot example not loaded first: %v %v", ex, err)
+	}
 }
 
 func TestBuildPromptSections(t *testing.T) {
 	p := BuildPrompt("CONTRACT", []string{"EX1"}, Request{Input: "CẢNH 1\nLời đọc: xin chào"})
-	for _, want := range []string{"CONTRACT", "EX1", "INPUT", "CẢNH 1", "[CẦN KIỂM TRA", "\"script\"", "time_hint", `"2.4"`,
-		"viet_general", "northern_soldier", "leader"} {
+	for _, want := range []string{"CONTRACT", "EX1", "INPUT", "CẢNH 1", "[CẦN KIỂM TRA", "\"script\"", "time_hint", `"2.6"`,
+		"viet_general", "northern_soldier", "leader", `"shots"`, `"shot"`, `"moves"`, "walk_to", `"action"`,
+		"camera", "dissolve", `"match"`, `"follow"`, "never invent", "never point or fly at people", "human figures few"} {
 		if !strings.Contains(p, want) {
 			t.Errorf("new prompt lacks %q", want)
 		}

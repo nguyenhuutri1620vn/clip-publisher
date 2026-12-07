@@ -76,6 +76,7 @@ function SlideCard({index, s, videoId, busy, warnings, current, onSeek}: CardPro
   const [json, setJson] = useState(s.rawJson);
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [photoQ, setPhotoQ] = useState((s.photoQueries ?? [])[0] ?? '');
   const [cands, setCands] = useState<Candidate[] | null>(null);
@@ -185,7 +186,15 @@ function SlideCard({index, s, videoId, busy, warnings, current, onSeek}: CardPro
           {!editing && <button className="link" disabled={busy} onClick={open}>Sửa</button>}
         </div>
       </div>
-      {s.previewUrl ? <img className="slide-png" src={s.previewUrl} alt={`Khung hình cảnh ${index}`}/> : <div/>}
+      {s.previewUrl && s.previewShot ? (
+        <img className="slide-png sheet" src={s.previewUrl} alt={`Các khung hình của cảnh quay ${s.previewShot}`}
+             title={sheetOpen ? 'Thu nhỏ' : `Cảnh quay ${s.previewShot}: bấm để xem các khung hình`}
+             onClick={() => setSheetOpen(o => !o)}/>
+      ) : s.previewUrl ? <img className="slide-png" src={s.previewUrl} alt={`Khung hình cảnh ${index}`}/> : <div/>}
+      {sheetOpen && s.previewUrl && s.previewShot && (
+        <img className="slide-sheet-full" src={s.previewUrl} alt={`Các khung hình của cảnh quay ${s.previewShot}`}
+             onClick={() => setSheetOpen(false)}/>
+      )}
     </div>
   );
 }

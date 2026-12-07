@@ -1,7 +1,8 @@
 #!/bin/sh
 # Fake "python" for service tests. Routes:
 #   -m history_shorts validate --script S      → prints $FAKE_VALIDATE_OUT, exits $FAKE_VALIDATE_EXIT
-#   -m history_shorts render ... --out O --preview → writes <dir O>/slides/01.png
+#   -m history_shorts render ... --out O --preview → writes <dir O>/slides/01.png and 02.png, or,
+#        when $FAKE_PREVIEW_SHOTS lists shot ids (2.6 scripts), <dir O>/shots/<id>.png for each
 #   tools/make_video.py --script S --work W --out O ... → prints make_video-like "$ " lines,
 #        writes O and O's report; $FAKE_MV_SLEEP sleeps before the render step; exits $FAKE_MV_EXIT
 out=""; work=""; preview=0
@@ -16,7 +17,13 @@ if [ "$1" = "-m" ] && [ "$3" = "validate" ]; then
   exit ${FAKE_VALIDATE_EXIT:-0}
 fi
 if [ "$1" = "-m" ] && [ "$3" = "render" ] && [ $preview = 1 ]; then
-  d=$(dirname "$out"); mkdir -p "$d/slides"; echo png > "$d/slides/01.png"; echo png > "$d/slides/02.png"
+  d=$(dirname "$out")
+  if [ -n "$FAKE_PREVIEW_SHOTS" ]; then
+    mkdir -p "$d/shots"
+    for s in $FAKE_PREVIEW_SHOTS; do echo png > "$d/shots/$s.png"; done
+  else
+    mkdir -p "$d/slides"; echo png > "$d/slides/01.png"; echo png > "$d/slides/02.png"
+  fi
   echo "Slides: 2"
   exit 0
 fi

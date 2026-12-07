@@ -348,11 +348,56 @@ func TestPreview(t *testing.T) {
 	}
 	e.svc.WaitIdle()
 	d, _ := e.svc.Detail(id)
-	if d.Slides[0].PreviewURL == "" || !strings.Contains(d.Slides[1].PreviewURL, "02.png") {
+	if d.Slides[0].PreviewURL == "" || !strings.Contains(d.Slides[1].PreviewURL, "02.png") || d.Slides[0].PreviewShot != "" {
 		t.Fatalf("%+v", d.Slides)
 	}
 	if d.Video.Status != "SCRIPT_REVIEW" {
 		t.Fatal("preview changed status")
+	}
+}
+
+const shotScript = `{"schema_version":"2.6","title":"Nỏ thần","sources":["Lĩnh Nam chích quái [CẦN KIỂM TRA: trang]"],
+"shots":{"pond":{"scene":{"layers":[{"type":"river"},{"type":"artwork","name":"turtle","id":"turtle"}]}}},
+"slides":[{"id":"a","title":"A","narration":"Lời A","shot":"pond","moves":[{"actor":"turtle","for":1,"to":{"x":400}}]},
+{"id":"b","title":"B","narration":"Lời B","shot":"pond"},
+{"id":"c","title":"C","narration":"Lời C","scene":{"layers":[{"type":"sun"}]}}]}`
+
+func TestPreviewShotContactSheets(t *testing.T) {
+	e := setup(t)
+	t.Setenv("FAKE_CLAUDE_REPLY", reply(t, e.dir, "shots.json", shotScript, "Đã tạo script"))
+	t.Setenv("FAKE_PREVIEW_SHOTS", "pond _c")
+	id := e.create(t)
+	if err := e.svc.Preview(id); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.WaitIdle()
+	d, _ := e.svc.Detail(id)
+	if len(d.Slides) != 3 {
+		t.Fatalf("%+v", d.Slides)
+	}
+	for i, want := range []string{"shots/pond.png", "shots/pond.png", "shots/_c.png"} {
+		if !strings.HasSuffix(d.Slides[i].PreviewURL, want) {
+			t.Errorf("slide %d preview %q, want …%s", i, d.Slides[i].PreviewURL, want)
+		}
+		if d.Slides[i].PreviewShot == "" {
+			t.Errorf("slide %d: previewShot not set", i)
+		}
+	}
+	if d.Slides[0].SceneSummary != "shot: pond · layers: river, artwork" || d.Slides[2].SceneSummary != "layers: sun" {
+		t.Errorf("summaries %q / %q", d.Slides[0].SceneSummary, d.Slides[2].SceneSummary)
+	}
+}
+
+func TestPreviewPNGRejectsBadShotID(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "shots"), 0o755)
+	os.WriteFile(filepath.Join(dir, "secret.png"), []byte("x"), 0o644)
+	os.WriteFile(filepath.Join(dir, "shots", "ok.png"), []byte("x"), 0o644)
+	if previewPNG(dir, 0, "../secret") != "" || previewPNG(dir, 0, "..") != "" {
+		t.Fatal("path escape accepted")
+	}
+	if previewPNG(dir, 0, "ok") == "" || previewPNG(dir, 0, "missing") != "" {
+		t.Fatal("lookup")
 	}
 }
 

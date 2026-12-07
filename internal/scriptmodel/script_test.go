@@ -259,3 +259,109 @@ func sourceIndices(t *testing.T, script []byte) []int {
 	}
 	return []int{one}
 }
+
+func loadShots(t *testing.T) (*Script, []byte) {
+	t.Helper()
+	b, err := os.ReadFile("testdata/shots.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := Parse(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, b
+}
+
+func TestParseShots(t *testing.T) {
+	s, _ := loadShots(t)
+	if s.SchemaVersion != "2.6" {
+		t.Fatalf("version %q", s.SchemaVersion)
+	}
+	wantShot := []string{"pond", "pond", "hall", "_le"}
+	wantSum := []string{
+		"shot: pond · layers: river, artwork, birds",
+		"shot: pond · layers: river, artwork, birds",
+		"shot: hall · template: group",
+		"layers: sun",
+	}
+	for i := range s.Slides {
+		if s.Slides[i].Shot != wantShot[i] || s.Slides[i].SceneSummary != wantSum[i] {
+			t.Errorf("slide %d: shot %q summary %q", i, s.Slides[i].Shot, s.Slides[i].SceneSummary)
+		}
+	}
+	old, _ := load(t)
+	for _, sl := range old.Slides {
+		if sl.Shot != "" {
+			t.Errorf("pre-2.6 slide %s has shot %q", sl.ID, sl.Shot)
+		}
+	}
+}
+
+func TestShotSummaryUnknownShot(t *testing.T) {
+	s, err := Parse([]byte(`{"schema_version":"2.6","slides":[{"id":"a","shot":"nope"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Slides[0].SceneSummary != "shot: nope" || s.Slides[0].Shot != "nope" {
+		t.Fatalf("%+v", s.Slides[0])
+	}
+}
+
+func TestCountTypes(t *testing.T) {
+	got := countTypes([]string{"artwork", "crossbow", "artwork", "artwork", "sun"})
+	if got != "artwork ×3, crossbow, sun" {
+		t.Fatalf("%q", got)
+	}
+}
+
+func TestHasShots(t *testing.T) {
+	for v, want := range map[string]bool{"2.6": true, "2.10": true, "3.0": true, "2.5": false, "2.4": false, "": false, "x": false} {
+		if HasShots(v) != want {
+			t.Errorf("HasShots(%q) = %v", v, !want)
+		}
+	}
+}
+
+func TestEditsKeepShots(t *testing.T) {
+	s, orig := loadShots(t)
+	var before map[string]json.RawMessage
+	json.Unmarshal(orig, &before)
+	check := func(name string, out []byte, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		var after map[string]json.RawMessage
+		if err := json.Unmarshal(out, &after); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !jsonEqual(before["shots"], after["shots"]) || !jsonEqual(before["schema_version"], after["schema_version"]) {
+			t.Fatalf("%s: shots or version changed:\n%s", name, after["shots"])
+		}
+		s2, err := Parse(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s2.Slides[1].Shot != "pond" || s2.Slides[0].SceneSummary != s.Slides[0].SceneSummary {
+			t.Fatalf("%s: reparsed %+v", name, s2.Slides[0])
+		}
+		var a, b map[string]json.RawMessage
+		json.Unmarshal(s.Slides[0].Raw, &a)
+		json.Unmarshal(s2.Slides[0].Raw, &b)
+		if !jsonEqual(a["moves"], b["moves"]) || !jsonEqual(a["shot"], b["shot"]) {
+			t.Fatalf("%s: moves/shot of slide changed", name)
+		}
+	}
+	out, err := s.WithSlideText("mo-dau", "A2", "", "Lời mới.")
+	check("text", out, err)
+	out, err = s.WithSlideSource("mo-dau", "Ảnh: Wikimedia Commons")
+	check("source", out, err)
+	raw := strings.Replace(string(s.Slides[1].Raw), `"Lời B"`, `"Lời B2"`, 1)
+	out, err = s.WithSlideRaw("tiep", []byte(raw))
+	check("raw", out, err)
+	// Output is valid input again: a second edit still keeps the shots.
+	s3, _ := Parse(out)
+	out, err = s3.WithSlideText("dien", "C2", "", "Lời C")
+	check("second edit", out, err)
+}
