@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"clip-publisher/internal/config"
@@ -48,7 +49,12 @@ type Service struct {
 	progress map[int64]*ProgressDTO
 	logTail  map[int64][]string
 	warnings map[string][]string // validator warnings by script path
-	vlocks   map[int64]*sync.Mutex
+	// validating holds script paths whose warnings are being computed in the background.
+	validating map[string]bool
+	// durations caches a finished render's total seconds by report path; reports are never
+	// rewritten (a re-render gets a new file), so entries never go stale.
+	durations map[string]float64
+	vlocks    map[int64]*sync.Mutex
 	// ownedProcess reports whether a process group left by a crashed run is ours to kill.
 	ownedProcess func(pgid int) bool
 }
@@ -76,7 +82,7 @@ func New(d Deps) *Service {
 	return &Service{
 		d: d, renderQ: jobs.NewQueue(), claudeQ: jobs.NewQueue(),
 		progress: map[int64]*ProgressDTO{}, logTail: map[int64][]string{}, warnings: map[string][]string{},
-		vlocks: map[int64]*sync.Mutex{}, ownedProcess: isPipelineGroup,
+		validating: map[string]bool{}, durations: map[string]float64{}, vlocks: map[int64]*sync.Mutex{}, ownedProcess: isPipelineGroup,
 	}
 }
 
@@ -147,10 +153,14 @@ func (s *Service) current(v store.Video) ([]byte, *scriptmodel.Script, scriptmod
 	return raw, sc, notes, nil
 }
 
+var validateSeq atomic.Int64
+
 // validate runs `history_shorts validate` on script bytes (written next to the video's scripts so
 // relative sfx paths resolve) and caches the warnings under cacheKey.
 func (s *Service) validate(ctx context.Context, dir string, script []byte) (errs, warns []string, err error) {
-	tmp := filepath.Join(dir, ".validate.json")
+	// A name per call: a background validate can run while a chat edit validates.
+	name := fmt.Sprintf(".validate-%d.json", validateSeq.Add(1))
+	tmp := filepath.Join(dir, name)
 	if err := workspace.WriteFileAtomic(tmp, script); err != nil {
 		return nil, nil, err
 	}
@@ -165,10 +175,10 @@ func (s *Service) validate(ctx context.Context, dir string, script []byte) (errs
 		if strings.Contains(w, "no --audio") {
 			continue
 		}
-		warns = append(warns, strings.ReplaceAll(w, ".validate.json", "script.json"))
+		warns = append(warns, strings.ReplaceAll(w, name, "script.json"))
 	}
 	for i, e := range errs {
-		errs[i] = strings.ReplaceAll(e, ".validate.json", "script.json")
+		errs[i] = strings.ReplaceAll(e, name, "script.json")
 	}
 	if res.ExitCode != 0 && len(errs) == 0 {
 		errs = []string{"validate thoát với mã " + fmt.Sprint(res.ExitCode) + ": " + strings.Join(pipeline.Tail(res.Output, 3), " / ")}

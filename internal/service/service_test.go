@@ -419,7 +419,7 @@ func TestDeleteAppVideoTrashesFolder(t *testing.T) {
 func TestValidatorWarningsCleaned(t *testing.T) {
 	e := setup(t)
 	t.Setenv("FAKE_VALIDATE_OUT", "WARN script.json › slides: narration present but no --audio: slides use auto timing and no voice\n"+
-		"WARN .validate.json › slides[1].subtitle: text auto-shrunk to 42 px")
+		"WARN {script} › slides[1].subtitle: text auto-shrunk to 42 px")
 	id := e.create(t)
 	d, _ := e.svc.Detail(id)
 	var msgs []string
@@ -427,9 +427,42 @@ func TestValidatorWarningsCleaned(t *testing.T) {
 		msgs = append(msgs, w.Message)
 	}
 	joined := strings.Join(msgs, "|")
-	if strings.Contains(joined, "no --audio") || strings.Contains(joined, ".validate.json") ||
+	if strings.Contains(joined, "no --audio") || strings.Contains(joined, ".validate") ||
 		!strings.Contains(joined, "script.json › slides[1].subtitle") {
 		t.Fatalf("%q", joined)
+	}
+}
+
+// After a restart the warning cache is empty: Detail answers at once and validates in the
+// background, then video:changed brings the warnings in.
+func TestValidatorWarningsAfterRestartRunInBackground(t *testing.T) {
+	e := setup(t)
+	t.Setenv("FAKE_VALIDATE_OUT", "WARN {script} › slides[1].subtitle: text auto-shrunk to 42 px")
+	id := e.create(t)
+	e.svc.mu.Lock()
+	e.svc.warnings = map[string][]string{} // as after a restart
+	e.svc.mu.Unlock()
+	has := func() bool {
+		d, err := e.svc.Detail(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range d.Warnings {
+			if strings.Contains(w.Message, "auto-shrunk") {
+				return true
+			}
+		}
+		return false
+	}
+	if has() {
+		t.Fatal("first Detail waited for validate")
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for !has() {
+		if time.Now().After(deadline) {
+			t.Fatal("background validate never filled the cache")
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }
 
