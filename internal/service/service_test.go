@@ -716,3 +716,37 @@ func TestDeleteDraftImportOnlyForgets(t *testing.T) {
 		t.Fatal("row not deleted")
 	}
 }
+
+func TestSetMusicAppliesToNextRender(t *testing.T) {
+	e := setup(t)
+	id := e.create(t)
+	musicDir := filepath.Join(e.dir, "mvf", "music")
+	os.MkdirAll(musicDir, 0o755)
+	os.WriteFile(filepath.Join(musicDir, "trong_dong.mp3"), []byte("x"), 0o644)
+
+	if err := e.svc.SetMusic(id, "missing.mp3"); err == nil {
+		t.Fatal("unknown music accepted")
+	}
+	if err := e.svc.SetMusic(id, "trong_dong.mp3"); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := e.st.GetVideo(id); v.Music != "trong_dong.mp3" {
+		t.Fatalf("music %q", v.Music)
+	}
+	if err := e.svc.Render(id); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.WaitIdle()
+	r, _ := e.st.LatestRender(id, "render")
+	logb, _ := os.ReadFile(r.LogPath)
+	if !strings.Contains(string(logb), "--music "+filepath.Join(musicDir, "trong_dong.mp3")) {
+		t.Fatalf("log %q", logb)
+	}
+
+	if err := e.svc.SetMusic(id, ""); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := e.st.GetVideo(id); v.Music != "" {
+		t.Fatalf("music not cleared: %q", v.Music)
+	}
+}

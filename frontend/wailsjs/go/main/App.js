@@ -90,6 +90,10 @@ export function SaveSettings(arg1) {
   return window['go']['main']['App']['SaveSettings'](arg1);
 }
 
+export function SetMusic(arg1, arg2) {
+  return window['go']['main']['App']['SetMusic'](arg1, arg2);
+}
+
 export function StartupError() {
   return window['go']['main']['App']['StartupError']();
 }
