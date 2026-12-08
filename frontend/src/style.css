@@ -337,3 +337,8 @@ button.destructive { background: var(--red); color: #fff; border-color: transpar
 .photo-card { margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .photo-card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-sm); }
 .slide-credit { margin-top: 4px; }
+
+.slide-photo { display: flex; gap: 10px; align-items: center; margin-top: 8px; padding: 8px;
+  border: 0.5px solid var(--separator); border-radius: 6px; }
+.slide-photo img { width: 72px; height: 72px; object-fit: cover; border-radius: 4px; flex: none; }
+.slide-photo .grow { flex: 1; min-width: 0; }

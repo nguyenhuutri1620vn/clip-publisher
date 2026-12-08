@@ -191,3 +191,21 @@ func Credit(c Candidate) string {
 	}
 	return fmt.Sprintf("Ảnh: %s, %s, %s", author, c.License, c.PageURL)
 }
+
+// maxCaption is make-video-free's limit for an image layer's credit (A.8.1).
+const maxCaption = 80
+
+// ShortCredit is the caption drawn under a photo: "Ảnh: <author> / Wikimedia, <licence>", cut to
+// 80 characters with "…".
+func ShortCredit(c Candidate) string {
+	author := strings.TrimSpace(c.Author)
+	if author == "" {
+		author = "không rõ tác giả"
+	}
+	s := fmt.Sprintf("Ảnh: %s / Wikimedia, %s", author, c.License)
+	r := []rune(s)
+	if len(r) <= maxCaption {
+		return s
+	}
+	return strings.TrimSpace(string(r[:maxCaption-1])) + "…"
+}

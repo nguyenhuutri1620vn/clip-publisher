@@ -66,6 +66,7 @@ export namespace photos {
 	    file: string;
 	    credit: string;
 	    pageUrl: string;
+	    prev?: number[];
 	
 	    static createFrom(source: any = {}) {
 	        return new Ref(source);
@@ -77,6 +78,7 @@ export namespace photos {
 	        this.file = source["file"];
 	        this.credit = source["credit"];
 	        this.pageUrl = source["pageUrl"];
+	        this.prev = source["prev"];
 	    }
 	}
 
@@ -224,6 +226,7 @@ export namespace service {
 	    startSec: number;
 	    rawJson: string;
 	    shot: string;
+	    photoUrl: string;
 	    photoQueries: string[];
 	    photos: photos.Ref[];
 	
@@ -248,6 +251,7 @@ export namespace service {
 	        this.startSec = source["startSec"];
 	        this.rawJson = source["rawJson"];
 	        this.shot = source["shot"];
+	        this.photoUrl = source["photoUrl"];
 	        this.photoQueries = source["photoQueries"];
 	        this.photos = this.convertValues(source["photos"], photos.Ref);
 	    }

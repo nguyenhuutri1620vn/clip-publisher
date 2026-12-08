@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"clip-publisher/internal/photos"
+	"clip-publisher/internal/store"
 )
 
 // photoServer plays Wikimedia Commons: one allowed JPEG, one NC-licensed image, and the file itself.
@@ -128,5 +129,121 @@ func TestDetailShowsPhotoQueries(t *testing.T) {
 	d, _ := e.svc.Detail(id)
 	if q := d.Slides[0].PhotoQueries; len(q) != 1 || q[0] != "Ngoc Lu bronze drum" {
 		t.Fatalf("photoQueries = %q", q)
+	}
+}
+
+func slideRaw(t *testing.T, e *env, id int64, slide string) string {
+	t.Helper()
+	d, err := e.svc.Detail(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range d.Slides {
+		if s.ID == slide {
+			return s.RawJSON
+		}
+	}
+	t.Fatalf("no slide %s", slide)
+	return ""
+}
+
+func TestPickPhotoPlacesImage(t *testing.T) {
+	e := setup(t)
+	id := e.create(t)
+	_, cl := photoServer(t, "image/jpeg")
+	e.svc.d.Photos = cl
+	got, _ := e.svc.FindPhotos(id, "bronze drum")
+	if err := e.svc.PickPhoto(id, "a", got[0]); err != nil {
+		t.Fatal(err)
+	}
+	raw := slideRaw(t, e, id, "a")
+	if !strings.Contains(raw, `"type":"image"`) && !strings.Contains(raw, `"type": "image"`) {
+		t.Fatalf("no image layer: %s", raw)
+	}
+	dir, _ := e.svc.VideoDir(id)
+	idx, _ := photos.Index(dir)
+	if !strings.Contains(raw, idx["a"][0].File) {
+		t.Fatalf("layer does not name %s: %s", idx["a"][0].File, raw)
+	}
+	if _, err := os.Stat(dir + "/" + idx["a"][0].File); err != nil {
+		t.Fatal(err)
+	}
+	if len(idx["a"][0].Prev) == 0 {
+		t.Fatal("previous scene not recorded")
+	}
+	d, _ := e.svc.Detail(id)
+	if d.Slides[0].PhotoURL == "" {
+		t.Fatal("slide DTO has no photo URL")
+	}
+}
+
+func TestRemovePhoto(t *testing.T) {
+	e := setup(t)
+	id := e.create(t)
+	if err := e.svc.RemovePhoto(id, "a"); err == nil || err.Error() != "Cảnh này chưa có ảnh" {
+		t.Fatalf("want no-photo error, got %v", err)
+	}
+	_, cl := photoServer(t, "image/jpeg")
+	e.svc.d.Photos = cl
+	got, _ := e.svc.FindPhotos(id, "bronze drum")
+	if err := e.svc.PickPhoto(id, "a", got[0]); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.RemovePhoto(id, "a"); err != nil {
+		t.Fatal(err)
+	}
+	after := slideRaw(t, e, id, "a")
+	for _, gone := range []string{"scene", "living", "motion", "particles", "image"} {
+		if strings.Contains(after, gone) { // slide a had no scene before the photo
+			t.Fatalf("%s left after removal: %s", gone, after)
+		}
+	}
+	if !strings.Contains(after, `"source"`) {
+		t.Fatalf("photo citation must stay: %s", after)
+	}
+	d, _ := e.svc.Detail(id)
+	if d.CurrentVersion != 3 || d.Versions[0].Summary != "Bỏ ảnh ở cảnh a" && d.Versions[len(d.Versions)-1].Summary != "Bỏ ảnh ở cảnh a" {
+		t.Fatalf("versions %+v", d.Versions)
+	}
+	if d.Slides[0].PhotoURL != "" || len(d.Slides[0].Photos) != 0 {
+		t.Fatalf("photo still shown: %+v", d.Slides[0])
+	}
+}
+
+func TestRemovePhotoBusy(t *testing.T) {
+	e := setup(t)
+	id := e.create(t)
+	_, cl := photoServer(t, "image/jpeg")
+	e.svc.d.Photos = cl
+	got, _ := e.svc.FindPhotos(id, "bronze drum")
+	if err := e.svc.PickPhoto(id, "a", got[0]); err != nil {
+		t.Fatal(err)
+	}
+	e.st.SetStatus(id, store.StatusRendering, "")
+	if err := e.svc.RemovePhoto(id, "a"); err != ErrBusy {
+		t.Fatalf("want ErrBusy, got %v", err)
+	}
+	if d, _ := e.svc.Detail(id); d.CurrentVersion != 2 {
+		t.Fatalf("version saved while busy: %d", d.CurrentVersion)
+	}
+}
+
+func TestPickPhotoRefusesShotSlide(t *testing.T) {
+	e := setup(t)
+	t.Setenv("FAKE_CLAUDE_REPLY", reply(t, e.dir, "shots.json", shotScript, "Đã tạo script"))
+	id := e.create(t)
+	_, cl := photoServer(t, "image/jpeg")
+	e.svc.d.Photos = cl
+	got, _ := e.svc.FindPhotos(id, "bronze drum")
+	if err := e.svc.PickPhoto(id, "a", got[0]); err == nil || !strings.Contains(err.Error(), "cảnh quay") {
+		t.Fatalf("want shot refusal, got %v", err)
+	}
+	dir, _ := e.svc.VideoDir(id)
+	if entries, _ := os.ReadDir(dir + "/photos"); len(entries) != 0 {
+		t.Fatalf("downloaded before refusing: %v", entries)
+	}
+	// slide c is its own one-slide shot: it can hold a photo.
+	if err := e.svc.PickPhoto(id, "c", got[0]); err != nil {
+		t.Fatal(err)
 	}
 }

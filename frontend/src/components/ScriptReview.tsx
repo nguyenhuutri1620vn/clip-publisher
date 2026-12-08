@@ -154,6 +154,13 @@ function SlideCard({index, s, videoId, busy, warnings, current, onSeek}: CardPro
       .finally(() => setPhotoBusy(false));
   };
 
+  const removePhoto = () => {
+    setPhotoBusy(true); setPhotoErr('');
+    api.RemovePhoto(videoId, s.id)
+      .catch(e => setPhotoErr(errText(e)))
+      .finally(() => setPhotoBusy(false));
+  };
+
   const open = () => {
     setTitle(s.title); setSubtitle(s.subtitle); setNarration(s.narration);
     setJson(JSON.stringify(JSON.parse(s.rawJson), null, 2));
@@ -226,7 +233,18 @@ function SlideCard({index, s, videoId, busy, warnings, current, onSeek}: CardPro
             )}
           </div>
         )}
-        {(s.photos ?? []).map(p => <div key={p.sha256} className="slide-credit small dim">{p.credit}</div>)}
+        {s.photoUrl && (
+          <div className="slide-photo">
+            <img src={s.photoUrl} alt={`Ảnh trong cảnh ${index}`}/>
+            <div className="grow small dim">
+              Ảnh này hiện trong video (khung sơn mài, máy quay đẩy vào).
+              {(s.photos ?? []).map(p => <div key={p.sha256} className="slide-credit">{p.credit}</div>)}
+            </div>
+            <button disabled={busy || photoBusy} onClick={removePhoto}>{photoBusy && !photoOpen ? 'Đang bỏ…' : 'Bỏ ảnh'}</button>
+          </div>
+        )}
+        {!s.photoUrl && (s.photos ?? []).map(p => <div key={p.sha256} className="slide-credit small dim">{p.credit}</div>)}
+        {!photoOpen && photoErr && <div className="banner error">{photoErr}</div>}
         <div className="slide-meta">
           {s.sceneSummary && <span>Hình: {s.sceneSummary}</span>}
           {s.timeHint && <span>Kịch bản: {s.timeHint}</span>}
@@ -235,7 +253,11 @@ function SlideCard({index, s, videoId, busy, warnings, current, onSeek}: CardPro
           {s.startSec > 0 || index === 1 ? (
             <button className="link" onClick={() => onSeek(s.startSec)}>Xem cảnh này</button>
           ) : null}
-          {!editing && <button className="link" disabled={busy} onClick={() => setPhotoOpen(o => !o)}>Tìm ảnh</button>}
+          {!editing && (s.shot ? (
+            <button className="link" disabled title="Cảnh này nằm trong cảnh quay hoạt hình: make-video-free chưa cho đặt ảnh trong cảnh quay">Tìm ảnh</button>
+          ) : (
+            <button className="link" disabled={busy} onClick={() => setPhotoOpen(o => !o)}>{s.photoUrl ? 'Đổi ảnh' : 'Tìm ảnh'}</button>
+          ))}
           {!editing && <button className="link" disabled={busy} onClick={open}>Sửa</button>}
         </div>
       </div>

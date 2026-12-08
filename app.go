@@ -200,9 +200,14 @@ func (a *App) FindPhotos(id int64, query string) ([]photos.Candidate, error) {
 	return out, err
 }
 
-// PickPhoto downloads the chosen photo for a slide and cites it in the script.
+// PickPhoto downloads the chosen photo, cites it and puts it in the slide's scene.
 func (a *App) PickPhoto(id int64, slideID string, cand photos.Candidate) error {
 	return a.call(func() error { return a.svc.PickPhoto(id, slideID, cand) })
+}
+
+// RemovePhoto takes the photo out of a slide's scene and restores the drawn scene.
+func (a *App) RemovePhoto(id int64, slideID string) error {
+	return a.call(func() error { return a.svc.RemovePhoto(id, slideID) })
 }
 
 func (a *App) SetMusic(id int64, music string) error {

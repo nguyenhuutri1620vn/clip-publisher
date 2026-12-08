@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -161,5 +162,38 @@ func TestAddRefIsIdempotentPerSHA(t *testing.T) {
 	}
 	if len(idx["hook"]) != 1 {
 		t.Fatalf("want 1 ref, got %+v", idx["hook"])
+	}
+}
+
+func TestShortCreditCut(t *testing.T) {
+	if got := ShortCredit(Candidate{Author: "A", License: "CC BY 4.0"}); got != "Ảnh: A / Wikimedia, CC BY 4.0" {
+		t.Fatalf("short: %q", got)
+	}
+	if got := ShortCredit(Candidate{License: "PD"}); !strings.Contains(got, "không rõ tác giả") {
+		t.Fatalf("no author: %q", got)
+	}
+	got := ShortCredit(Candidate{Author: strings.Repeat("Nguyễn ", 30), License: "CC BY-SA 4.0"})
+	if n := len([]rune(got)); n > 80 || !strings.HasSuffix(got, "…") {
+		t.Fatalf("cut: %d %q", n, got)
+	}
+}
+
+func TestRemoveRefsAndFirstPrev(t *testing.T) {
+	dir := t.TempDir()
+	AddRef(dir, "a", Ref{SHA256: "1", Prev: []byte(`{"motion":"pan_left"}`)})
+	AddRef(dir, "a", Ref{SHA256: "2", Prev: []byte(`{"motion":"push_in"}`)})
+	AddRef(dir, "b", Ref{SHA256: "3"})
+	m, _ := Index(dir)
+	var c bytes.Buffer
+	json.Compact(&c, FirstPrev(m["a"]))
+	if c.String() != `{"motion":"pan_left"}` {
+		t.Fatalf("first prev %s", FirstPrev(m["a"]))
+	}
+	if err := RemoveRefs(dir, "a"); err != nil {
+		t.Fatal(err)
+	}
+	m, _ = Index(dir)
+	if len(m["a"]) != 0 || len(m["b"]) != 1 {
+		t.Fatalf("index %+v", m)
 	}
 }

@@ -69,7 +69,8 @@ type SlideDTO struct {
 	PreviewShot  string       `json:"previewShot"` // set when PreviewURL is a 2.6 shot contact sheet
 	StartSec     float64      `json:"startSec"`
 	RawJSON      string       `json:"rawJson"`
-	Shot         string       `json:"shot"` // top-level shot id (schema 2.6+), "" when the slide has none
+	Shot         string       `json:"shot"`     // top-level shot id (schema 2.6+), "" when the slide has none
+	PhotoURL     string       `json:"photoUrl"` // the photo shown in the slide's scene, "" when none
 	PhotoQueries []string     `json:"photoQueries"`
 	Photos       []photos.Ref `json:"photos"`
 }

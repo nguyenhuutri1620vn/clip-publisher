@@ -121,6 +121,9 @@ func (s *Service) Detail(videoID int64) (VideoDetail, error) {
 			dto.PreviewURL = media.FileURL(videoID, filepath.ToSlash(rel))
 			dto.PreviewShot = sl.Shot
 		}
+		if f := sc.PhotoFile(sl.ID); f != "" && filepath.IsLocal(f) {
+			dto.PhotoURL = media.FileURL(videoID, filepath.ToSlash(f))
+		}
 		dto.PhotoQueries = n.PhotoQueries
 		dto.Photos = chosen[sl.ID]
 		if i < len(starts) {
