@@ -48,6 +48,20 @@ func TestSearchFiltersLicenses(t *testing.T) {
 	}
 }
 
+// Commons sends some extmetadata values as numbers, booleans or language maps; they must not
+// break the whole response.
+func TestSearchToleratesNonStringMetadata(t *testing.T) {
+	body := `{"query":{"pages":{"1":{"index":1,"title":"File:N.jpg","imageinfo":[{"url":"FULL","thumburl":"THUMB","descriptionurl":"PAGE","width":800,"height":600,"mime":"image/jpeg","extmetadata":{"CommonsMetadataExtension":{"value":1.2},"Restrictions":{"value":true},"ImageDescription":{"value":{"vi":"mô tả","en":"desc"}},"Categories":{"value":null},"LicenseShortName":{"value":"CC BY 4.0"},"Artist":{"value":"N"},"LicenseUrl":{"value":""}}}]}}}}`
+	_, c := commonsServer(t, body)
+	got, err := c.Search(context.Background(), "x", 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].License != "CC BY 4.0" || got[0].Author != "N" {
+		t.Fatalf("got %+v", got)
+	}
+}
+
 func TestSearchEmptyIsNotError(t *testing.T) {
 	_, c := commonsServer(t, `{"batchcomplete":""}`)
 	got, err := c.Search(context.Background(), "không có", 5)

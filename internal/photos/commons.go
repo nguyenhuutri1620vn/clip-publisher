@@ -3,6 +3,7 @@
 package photos
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -63,8 +64,28 @@ type commonsImage struct {
 	Height         int    `json:"height"`
 	Mime           string `json:"mime"`
 	ExtMetadata    map[string]struct {
-		Value string `json:"value"`
+		Value metaValue `json:"value"`
 	} `json:"extmetadata"`
+}
+
+// metaValue is an extmetadata value. Commons sends most as strings but some as numbers or
+// booleans (e.g. CommonsMetadataExtension) and, for some files, objects keyed by language.
+// Anything that is not a string becomes its JSON text (objects and arrays become "").
+type metaValue string
+
+func (m *metaValue) UnmarshalJSON(b []byte) error {
+	var s string
+	if err := json.Unmarshal(b, &s); err == nil {
+		*m = metaValue(s)
+		return nil
+	}
+	switch t := bytes.TrimSpace(b); {
+	case len(t) == 0, t[0] == '{', t[0] == '[', string(t) == "null":
+		*m = ""
+	default:
+		*m = metaValue(t)
+	}
+	return nil
 }
 
 type commonsPage struct {
@@ -126,15 +147,15 @@ func (c *Client) Search(ctx context.Context, query string, limit int) ([]Candida
 		if ii.Mime != "image/jpeg" && ii.Mime != "image/png" {
 			continue
 		}
-		lic := ii.ExtMetadata["LicenseShortName"].Value
+		lic := string(ii.ExtMetadata["LicenseShortName"].Value)
 		if !AllowedLicense(lic) {
 			continue
 		}
 		out = append(out, Candidate{
 			Title:      p.Title,
-			Author:     StripHTML(ii.ExtMetadata["Artist"].Value),
+			Author:     StripHTML(string(ii.ExtMetadata["Artist"].Value)),
 			License:    lic,
-			LicenseURL: ii.ExtMetadata["LicenseUrl"].Value,
+			LicenseURL: string(ii.ExtMetadata["LicenseUrl"].Value),
 			PageURL:    ii.DescriptionURL,
 			ThumbURL:   ii.ThumbURL,
 			FullURL:    ii.URL,
