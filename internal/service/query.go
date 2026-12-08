@@ -50,7 +50,7 @@ func (s *Service) Detail(videoID int64) (VideoDetail, error) {
 		return VideoDetail{}, err
 	}
 	d := VideoDetail{Video: s.summary(v), Voice: v.VoiceProfile, Music: v.Music, CurrentVersion: v.CurrentVersion,
-		Versions: []VersionDTO{}, Slides: []SlideDTO{}, Sources: []SourceDTO{}, Warnings: []scriptmodel.Warning{},
+		Versions: []VersionDTO{}, Slides: []SlideDTO{}, Shots: []ShotDTO{}, Sources: []SourceDTO{}, Warnings: []scriptmodel.Warning{},
 		Changes: []scriptmodel.SlideChange{}, Renders: []RenderDTO{}, Chat: []workspace.ChatMessage{}, LogTail: []string{}}
 	dir := s.videoDir(v)
 
@@ -87,6 +87,11 @@ func (s *Service) Detail(videoID int64) (VideoDetail, error) {
 	if err != nil || sc == nil {
 		return d, nil
 	}
+	shotIDs := map[string]bool{}
+	for _, sh := range sc.Shots {
+		shotIDs[sh.ID] = true
+		d.Shots = append(d.Shots, ShotDTO{ID: sh.ID, RawJSON: string(sh.Raw)})
+	}
 	for _, src := range sc.Sources {
 		d.Sources = append(d.Sources, SourceDTO{Text: src, NeedsCheck: scriptmodel.NeedsCheck(src)})
 	}
@@ -108,6 +113,9 @@ func (s *Service) Detail(videoID int64) (VideoDetail, error) {
 			SceneSummary: sl.SceneSummary, Note: n.Note, TimeHint: n.TimeHint, Claim: sl.Claim,
 			NeedsCheck: scriptmodel.NeedsCheck(sl.Title + sl.Subtitle + sl.Narration),
 			EstSeconds: scriptmodel.EstimateNarrationSeconds(sl.Narration), RawJSON: string(sl.Raw)}
+		if shotIDs[sl.Shot] {
+			dto.Shot = sl.Shot
+		}
 		if png := previewPNG(previewDir, i, sl.Shot); png != "" {
 			rel, _ := filepath.Rel(dir, png)
 			dto.PreviewURL = media.FileURL(videoID, filepath.ToSlash(rel))

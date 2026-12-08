@@ -25,12 +25,19 @@ type Slide struct {
 	Raw  json.RawMessage
 }
 
+// Shot is one entry of the top-level "shots" object (schema 2.6+), in file order.
+type Shot struct {
+	ID  string
+	Raw json.RawMessage
+}
+
 // Script is a parsed script.json.
 type Script struct {
 	SchemaVersion string
 	Title         string
 	Sources       []string
 	Slides        []Slide
+	Shots         []Shot
 	top           *object
 	slides        []*object
 }
@@ -87,6 +94,13 @@ func Parse(data []byte) (*Script, error) {
 	if raw, ok := top.vals["shots"]; ok {
 		if err := json.Unmarshal(raw, &shots); err != nil {
 			return nil, fmt.Errorf("shots: %w", err)
+		}
+		ordered, err := parseObject(raw)
+		if err != nil {
+			return nil, fmt.Errorf("shots: %w", err)
+		}
+		for _, k := range ordered.keys {
+			s.Shots = append(s.Shots, Shot{ID: k, Raw: ordered.vals[k]})
 		}
 	}
 	animated := HasShots(s.SchemaVersion)
@@ -362,6 +376,34 @@ func (s *Script) WithSlideRaw(id string, raw []byte) ([]byte, error) {
 	slides := copySlides(s.slides)
 	slides[i] = obj
 	return s.render(slides)
+}
+
+// WithShotRaw returns the full script JSON with the top-level shot id replaced by raw.
+// The other shots keep their content and order.
+func (s *Script) WithShotRaw(id string, raw []byte) ([]byte, error) {
+	shots, err := parseObject(s.top.vals["shots"])
+	if err != nil {
+		return nil, fmt.Errorf("script không có cảnh quay (shots): %w", err)
+	}
+	if _, ok := shots.vals[id]; !ok {
+		return nil, fmt.Errorf("không có cảnh quay %q", id)
+	}
+	obj, err := parseObject(bytes.TrimSpace(raw))
+	if err != nil {
+		return nil, fmt.Errorf("JSON của cảnh quay phải là một object: %w", err)
+	}
+	b, err := obj.MarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	shots.vals[id] = b
+	top := copyObject(s.top)
+	sb, err := shots.MarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	top.vals["shots"] = sb
+	return s.renderWith(top, s.slides)
 }
 
 // NeedsCheck reports whether text carries an unverified-fact marker such as

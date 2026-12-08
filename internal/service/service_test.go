@@ -750,3 +750,39 @@ func TestSetMusicAppliesToNextRender(t *testing.T) {
 		t.Fatalf("music not cleared: %q", v.Music)
 	}
 }
+
+const shotEditScript = `{"schema_version":"2.6","title":"Nỏ thần","sources":["Lĩnh Nam chích quái [CẦN KIỂM TRA: trang]"],
+"shots":{"san":{"scene":{"layers":[{"type":"characters","items":[{"role":"viet_general","id":"a","x":220}]}]}}},
+"slides":[{"id":"a","title":"A","subtitle":"sa","narration":"Lời A","shot":"san"},{"id":"b","title":"B","subtitle":"sb","narration":"Lời B","shot":"san","claim":true,"source":0}]}`
+
+func TestEditShotRawCreatesVersion(t *testing.T) {
+	e := setup(t)
+	t.Setenv("FAKE_CLAUDE_REPLY", reply(t, e.dir, "shots.json", shotEditScript, "Đã tạo script"))
+	id := e.create(t)
+	d, err := e.svc.Detail(id)
+	if err != nil || len(d.Shots) != 1 || d.Shots[0].ID != "san" || !strings.Contains(squash(d.Shots[0].RawJSON), `"x":220`) ||
+		d.Slides[0].Shot != "san" {
+		t.Fatalf("%+v %v", d.Shots, err)
+	}
+	raw := `{"scene":{"layers":[{"type":"characters","items":[{"role":"viet_general","id":"a","x":140}]}]}}`
+	if err := e.svc.EditShotRaw(id, "san", raw); err != nil {
+		t.Fatal(err)
+	}
+	v, _ := e.st.GetVideo(id)
+	if v.CurrentVersion != 2 {
+		t.Fatalf("version %d", v.CurrentVersion)
+	}
+	d, _ = e.svc.Detail(id)
+	if !strings.Contains(squash(d.Shots[0].RawJSON), `"x":140`) {
+		t.Fatalf("not saved: %s", d.Shots[0].RawJSON)
+	}
+	vs, _ := e.st.ListVersions(id)
+	if vs[len(vs)-1].Summary != "Sửa JSON cảnh quay san" {
+		t.Fatalf("%+v", vs)
+	}
+	if err := e.svc.EditShotRaw(id, "khong-co", raw); err == nil {
+		t.Fatal("unknown shot accepted")
+	}
+}
+
+func squash(s string) string { return strings.Join(strings.Fields(s), "") }

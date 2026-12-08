@@ -243,6 +243,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
   box-shadow: 0 0 0 0.5px var(--separator); }
 .slide-png.sheet { aspect-ratio: auto; object-fit: contain; align-self: start; cursor: zoom-in; }
 .slide-sheet-full { grid-column: 1 / -1; width: 100%; border-radius: var(--r-md); background: #000; cursor: zoom-out; }
+.shot-card { margin: 14px -12px 0; padding: 4px 12px 8px; border-radius: var(--r-md); background: var(--card); }
+.shot-card .grow { flex: 1; }
 .slide-edit { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .slide-edit textarea { min-height: 64px; resize: vertical; }
 .slide-edit textarea.json { font: 11px/1.5 var(--mono); min-height: 220px; }

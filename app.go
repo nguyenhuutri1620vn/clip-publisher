@@ -181,6 +181,10 @@ func (a *App) EditSlideRaw(id int64, slideID, raw string) error {
 	return a.call(func() error { return a.svc.EditSlideRaw(id, slideID, raw) })
 }
 
+func (a *App) EditShotRaw(id int64, shotID, raw string) error {
+	return a.call(func() error { return a.svc.EditShotRaw(id, shotID, raw) })
+}
+
 func (a *App) RestoreVersion(id int64, n int) error {
 	return a.call(func() error { return a.svc.RestoreVersion(id, n) })
 }

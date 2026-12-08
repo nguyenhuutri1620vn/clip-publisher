@@ -13,6 +13,8 @@ export function CreateVideo(arg1:string,arg2:string,arg3:string):Promise<number>
 
 export function Delete(arg1:number):Promise<void>;
 
+export function EditShotRaw(arg1:number,arg2:string,arg3:string):Promise<void>;
+
 export function EditSlideRaw(arg1:number,arg2:string,arg3:string):Promise<void>;
 
 export function EditSlideText(arg1:number,arg2:string,arg3:string,arg4:string,arg5:string):Promise<void>;

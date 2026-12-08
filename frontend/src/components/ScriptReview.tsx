@@ -1,5 +1,5 @@
 import {Fragment, useState} from 'react';
-import {api, Candidate, errText, fmtDuration, SlideDTO, VideoDetail} from '../api';
+import {api, Candidate, errText, fmtDuration, ShotDTO, SlideDTO, VideoDetail} from '../api';
 
 type Props = {
   d: VideoDetail;
@@ -44,11 +44,17 @@ export default function ScriptReview({d, busy, currentSlide, onSeek, act}: Props
 
       {scriptWarnings.map((w, i) => <div key={i} className="banner warn">{w.message}</div>)}
 
-      {d.slides.map((s, i) => (
-        <SlideCard key={s.id} index={i + 1} s={s} videoId={d.video.id} busy={busy}
-                   warnings={slideWarnings(s.id).map(w => w.message)}
-                   current={s.id === currentSlide} onSeek={onSeek} act={act}/>
-      ))}
+      {d.slides.map((s, i) => {
+        const shot = s.shot && s.shot !== d.slides[i - 1]?.shot ? (d.shots ?? []).find(sh => sh.id === s.shot) : undefined;
+        return (
+          <Fragment key={s.id}>
+            {shot && <ShotCard shot={shot} slides={shotSlides(d.slides, shot.id)} videoId={d.video.id} busy={busy}/>}
+            <SlideCard index={i + 1} s={s} videoId={d.video.id} busy={busy}
+                       warnings={slideWarnings(s.id).map(w => w.message)}
+                       current={s.id === currentSlide} onSeek={onSeek} act={act}/>
+          </Fragment>
+        );
+      })}
 
       {d.sources.length > 0 && (
         <>
@@ -57,6 +63,53 @@ export default function ScriptReview({d, busy, currentSlide, onSeek, act}: Props
             {d.sources.map((src, i) => <li key={i}><Marked text={src.text}/></li>)}
           </ol>
         </>
+      )}
+    </div>
+  );
+}
+
+/** "cảnh 9–11": the 1-based numbers of the slides in shot id. */
+function shotSlides(slides: SlideDTO[], id: string): string {
+  const n = slides.flatMap((s, i) => s.shot === id ? [i + 1] : []);
+  if (n.length === 0) return '';
+  return n.length === 1 ? `cảnh ${n[0]}` : `cảnh ${n[0]}–${n[n.length - 1]}`;
+}
+
+/** One animated shot (schema 2.6+): where its characters stand, its layers and camera, edited as JSON. */
+function ShotCard({shot, slides, videoId, busy}: {shot: ShotDTO; slides: string; videoId: number; busy: boolean}) {
+  const [editing, setEditing] = useState(false);
+  const [json, setJson] = useState('');
+  const [err, setErr] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const open = () => {
+    setJson(JSON.stringify(JSON.parse(shot.rawJson), null, 2));
+    setErr(''); setEditing(true);
+  };
+  const save = () => {
+    setSaving(true);
+    api.EditShotRaw(videoId, shot.id, json)
+      .then(() => setEditing(false)).catch(e => setErr(errText(e))).finally(() => setSaving(false));
+  };
+
+  return (
+    <div className="shot-card">
+      <div className="slide-meta">
+        <span>Cảnh quay <b>{shot.id}</b>{slides && ` · ${slides}`}</span>
+        <span className="grow"/>
+        {!editing && <button className="link" disabled={busy} onClick={open}>Sửa JSON cảnh quay</button>}
+      </div>
+      {editing && (
+        <div className="slide-edit">
+          <div className="dim small">Vị trí nhân vật (x), lớp cảnh, camera… dùng chung cho {slides || 'các cảnh của cảnh quay này'}.</div>
+          <textarea className="json" value={json} onChange={e => setJson(e.target.value)} spellCheck={false}
+                    aria-label={`JSON cảnh quay ${shot.id}`}/>
+          {err && <div className="banner error">{err}</div>}
+          <div className="toolbar">
+            <button className="primary" disabled={saving} onClick={save}>{saving ? 'Đang kiểm tra…' : 'Lưu thành bản mới'}</button>
+            <button onClick={() => setEditing(false)}>Huỷ</button>
+          </div>
+        </div>
       )}
     </div>
   );

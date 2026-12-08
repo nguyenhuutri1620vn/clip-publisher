@@ -18,6 +18,10 @@ export function Delete(arg1) {
   return window['go']['main']['App']['Delete'](arg1);
 }
 
+export function EditShotRaw(arg1, arg2, arg3) {
+  return window['go']['main']['App']['EditShotRaw'](arg1, arg2, arg3);
+}
+
 export function EditSlideRaw(arg1, arg2, arg3) {
   return window['go']['main']['App']['EditSlideRaw'](arg1, arg2, arg3);
 }

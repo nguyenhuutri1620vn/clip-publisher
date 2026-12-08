@@ -192,6 +192,20 @@ export namespace service {
 	        this.startedAt = source["startedAt"];
 	    }
 	}
+	export class ShotDTO {
+	    id: string;
+	    rawJson: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ShotDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.rawJson = source["rawJson"];
+	    }
+	}
 	export class SlideDTO {
 	    id: string;
 	    title: string;
@@ -207,6 +221,7 @@ export namespace service {
 	    previewShot: string;
 	    startSec: number;
 	    rawJson: string;
+	    shot: string;
 	    photoQueries: string[];
 	    photos: photos.Ref[];
 	
@@ -230,6 +245,7 @@ export namespace service {
 	        this.previewShot = source["previewShot"];
 	        this.startSec = source["startSec"];
 	        this.rawJson = source["rawJson"];
+	        this.shot = source["shot"];
 	        this.photoQueries = source["photoQueries"];
 	        this.photos = this.convertValues(source["photos"], photos.Ref);
 	    }
@@ -323,6 +339,7 @@ export namespace service {
 	    currentVersion: number;
 	    versions: VersionDTO[];
 	    slides: SlideDTO[];
+	    shots: ShotDTO[];
 	    sources: SourceDTO[];
 	    warnings: scriptmodel.Warning[];
 	    changes: scriptmodel.SlideChange[];
@@ -343,6 +360,7 @@ export namespace service {
 	        this.currentVersion = source["currentVersion"];
 	        this.versions = this.convertValues(source["versions"], VersionDTO);
 	        this.slides = this.convertValues(source["slides"], SlideDTO);
+	        this.shots = this.convertValues(source["shots"], ShotDTO);
 	        this.sources = this.convertValues(source["sources"], SourceDTO);
 	        this.warnings = this.convertValues(source["warnings"], scriptmodel.Warning);
 	        this.changes = this.convertValues(source["changes"], scriptmodel.SlideChange);

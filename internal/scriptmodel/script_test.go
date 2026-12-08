@@ -365,3 +365,47 @@ func TestEditsKeepShots(t *testing.T) {
 	out, err = s3.WithSlideText("dien", "C2", "", "Lời C")
 	check("second edit", out, err)
 }
+
+func TestShotsInOrder(t *testing.T) {
+	s, _ := loadShots(t)
+	if len(s.Shots) != 2 || s.Shots[0].ID != "pond" || s.Shots[1].ID != "hall" {
+		t.Fatalf("%+v", s.Shots)
+	}
+	if !strings.Contains(string(s.Shots[0].Raw), `"crow"`) {
+		t.Fatalf("raw %s", s.Shots[0].Raw)
+	}
+}
+
+func TestWithShotRaw(t *testing.T) {
+	s, _ := loadShots(t)
+	out, err := s.WithShotRaw("hall", []byte(`{"scene": {"template": "court"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := Parse(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(n.Shots) != 2 || n.Shots[0].ID != "pond" || n.Shots[1].ID != "hall" ||
+		!strings.Contains(string(n.Shots[1].Raw), "court") || compact(t, n.Shots[0].Raw) != compact(t, s.Shots[0].Raw) {
+		t.Fatalf("%+v", n.Shots)
+	}
+	if len(n.Slides) != 4 || n.Title != "Nỏ thần" {
+		t.Fatalf("slides/title lost: %+v", n)
+	}
+	if _, err := s.WithShotRaw("missing", []byte(`{}`)); err == nil {
+		t.Fatal("unknown shot accepted")
+	}
+	if _, err := s.WithShotRaw("hall", []byte(`[1]`)); err == nil {
+		t.Fatal("non-object accepted")
+	}
+}
+
+func compact(t *testing.T, raw []byte) string {
+	t.Helper()
+	var b bytes.Buffer
+	if err := json.Compact(&b, raw); err != nil {
+		t.Fatal(err)
+	}
+	return b.String()
+}

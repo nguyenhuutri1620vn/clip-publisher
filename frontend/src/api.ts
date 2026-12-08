@@ -5,6 +5,7 @@ import {config, photos, pipeline, service, scriptmodel, workspace} from '../wail
 export type VideoSummary = service.VideoSummary;
 export type VideoDetail = service.VideoDetail;
 export type SlideDTO = service.SlideDTO;
+export type ShotDTO = service.ShotDTO;
 export type RenderDTO = service.RenderDTO;
 export type VersionDTO = service.VersionDTO;
 export type ProgressDTO = service.ProgressDTO;
