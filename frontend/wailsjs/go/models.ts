@@ -6,6 +6,7 @@ export namespace config {
 	    video_python: string;
 	    voice_bin: string;
 	    claude_bin: string;
+	    claude_model: string;
 	    workspace: string;
 	    default_voice: string;
 	    default_music: string;
@@ -21,6 +22,7 @@ export namespace config {
 	        this.video_python = source["video_python"];
 	        this.voice_bin = source["voice_bin"];
 	        this.claude_bin = source["claude_bin"];
+	        this.claude_model = source["claude_model"];
 	        this.workspace = source["workspace"];
 	        this.default_voice = source["default_voice"];
 	        this.default_music = source["default_music"];

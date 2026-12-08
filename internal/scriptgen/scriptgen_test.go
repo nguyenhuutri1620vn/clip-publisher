@@ -190,6 +190,26 @@ func TestGenerateRepairs(t *testing.T) {
 	}
 }
 
+func TestGeneratePassesModel(t *testing.T) {
+	dir := t.TempDir()
+	args := filepath.Join(dir, "args")
+	t.Setenv("FAKE_CLAUDE_ARGS", args)
+	t.Setenv("FAKE_CLAUDE_REPLY", envelope(t, dir, "r", okOutput))
+	ok := func(context.Context, []byte) ([]string, error) { return nil, nil }
+	for model, want := range map[string]string{"haiku": "--model haiku", config.ClaudeModelCLI: ""} {
+		g := newGen(t)
+		g.Settings.ClaudeModel = model
+		if _, err := g.Generate(context.Background(), Request{Input: "x"}, ok); err != nil {
+			t.Fatal(err)
+		}
+		b, _ := os.ReadFile(args)
+		has := strings.Contains(string(b), "--model")
+		if (want == "") == has || (want != "" && !strings.Contains(string(b), want)) {
+			t.Fatalf("%s: args %q", model, b)
+		}
+	}
+}
+
 func TestGenerateGivesUp(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("FAKE_CLAUDE_STATE", filepath.Join(dir, "n"))

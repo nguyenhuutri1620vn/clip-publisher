@@ -58,6 +58,16 @@ export default function Settings() {
 
         <div className="group">
           <label className="group-row">
+            <span>Model Claude</span>
+            <select value={s.claude_model} onChange={e => set('claude_model', e.target.value)}>
+              <option value="haiku">Haiku (nhanh, rẻ)</option>
+              <option value="sonnet">Sonnet</option>
+              <option value="opus">Opus (mạnh nhất, chậm)</option>
+              <option value="default">Theo cài đặt của Claude Code</option>
+            </select>
+            <span className="hint small dim">Dùng khi viết kịch bản và khi chat sửa script</span>
+          </label>
+          <label className="group-row">
             <span>Giọng đọc mặc định</span>
             <select value={s.default_voice} onChange={e => set('default_voice', e.target.value)}>
               {voices.map(v => <option key={v} value={v}>{v}</option>)}
