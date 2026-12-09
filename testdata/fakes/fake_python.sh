@@ -4,6 +4,9 @@
 #        exits $FAKE_VALIDATE_EXIT
 #   -m history_shorts render ... --out O --preview → writes <dir O>/slides/01.png and 02.png, or,
 #        when $FAKE_PREVIEW_SHOTS lists shot ids (2.6 scripts), <dir O>/shots/<id>.png for each
+#        $FAKE_SHOTCHECK_OUT is printed first ({script} as above) and then it exits 1, like render
+#        stopping on timeline errors; $FAKE_SHOTCHECK_HANG=1 makes the preview's work folder in
+#        $TMPDIR and then hangs, like a preview whose checks passed and that is still drawing
 #   tools/make_video.py --script S --work W --out O ... → prints make_video-like "$ " lines,
 #        writes O and O's report; $FAKE_MV_SLEEP sleeps before the render step; exits $FAKE_MV_EXIT
 out=""; work=""; music=""; preview=0
@@ -18,6 +21,16 @@ if [ "$1" = "-m" ] && [ "$3" = "validate" ]; then
   exit ${FAKE_VALIDATE_EXIT:-0}
 fi
 if [ "$1" = "-m" ] && [ "$3" = "render" ] && [ $preview = 1 ]; then
+  if [ -n "$FAKE_SHOTCHECK_OUT" ]; then
+    echo "0 errors, 0 warnings"
+    printf '%s\n' "$FAKE_SHOTCHECK_OUT" | sed "s|{script}|$(basename "$5")|g"
+    echo "1 errors, 0 warnings"
+    exit 1
+  fi
+  if [ -n "$FAKE_SHOTCHECK_HANG" ]; then
+    mkdir -p "$TMPDIR/history-shorts-preview-x"
+    sleep 30
+  fi
   d=$(dirname "$out")
   if [ -n "$FAKE_PREVIEW_SHOTS" ]; then
     mkdir -p "$d/shots"

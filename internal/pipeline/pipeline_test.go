@@ -231,3 +231,21 @@ func TestDoctorReportsFailure(t *testing.T) {
 		}
 	}
 }
+
+func TestShotErrorsKeepsCharacterRules(t *testing.T) {
+	out := strings.Join([]string{
+		"0 errors, 2 warnings",
+		`ERROR s.json › slides[2].moves[0]: moves of "camera" in shot "x" overlap on scale, x, y: starts at 1s and 2s`,
+		`ERROR s.json › slides[5].moves[0]: character actor "le_loi" reaches the head of "tuong_3" while it moves`,
+		`ERROR s.json › slides[6].moves[1]: character actor "a" overlaps the title during shot "x" (union box …)`,
+		`ERROR s.json › slides[7].moves[0]: character actor "b" stands in a formation: it cannot move`,
+		"4 errors, 0 warnings",
+	}, "\n")
+	got := ShotErrors(out)
+	if len(got) != 3 || !strings.Contains(got[0], "reaches the head") {
+		t.Fatalf("%q", got)
+	}
+	if !ShotCheckStarted("history-shorts-preview-abc123") || ShotCheckStarted("history-shorts-living-1") {
+		t.Fatal("ShotCheckStarted")
+	}
+}

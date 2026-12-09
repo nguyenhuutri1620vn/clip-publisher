@@ -786,3 +786,56 @@ func TestEditShotRawCreatesVersion(t *testing.T) {
 }
 
 func squash(s string) string { return strings.Join(strings.Fields(s), "") }
+
+const headErr = `ERROR {script} › slides[0].moves[0]: character actor "a" reaches the head of "b" while it moves`
+
+func TestShotCheckRefusesHeadCollision(t *testing.T) {
+	e := setup(t)
+	t.Setenv("FAKE_CLAUDE_REPLY", reply(t, e.dir, "shots.json", shotEditScript, "Đã tạo script"))
+	id := e.create(t)
+	t.Setenv("FAKE_SHOTCHECK_OUT", headErr)
+	raw := `{"scene":{"layers":[{"type":"characters","items":[{"role":"viet_general","id":"a","x":140}]}]}}`
+	err := e.svc.EditShotRaw(id, "san", raw)
+	if err == nil || !strings.Contains(err.Error(), `script.json › slides[0].moves[0]: character actor "a" reaches the head of "b"`) {
+		t.Fatalf("want head error naming script.json, got %v", err)
+	}
+	if v, _ := e.st.GetVideo(id); v.CurrentVersion != 1 {
+		t.Fatalf("version saved despite the error: %d", v.CurrentVersion)
+	}
+}
+
+func TestShotCheckIgnoresTimingErrors(t *testing.T) {
+	e := setup(t)
+	t.Setenv("FAKE_CLAUDE_REPLY", reply(t, e.dir, "shots.json", shotEditScript, "Đã tạo script"))
+	id := e.create(t)
+	// Camera overlaps depend on slide durations, which the app only estimates before voices exist.
+	t.Setenv("FAKE_SHOTCHECK_OUT", `ERROR {script} › slides[1].moves[0]: moves of "camera" in shot "san" overlap on scale, x, y: starts at 3.5s and 7.7s`)
+	raw := `{"scene":{"layers":[{"type":"characters","items":[{"role":"viet_general","id":"a","x":140}]}]}}`
+	if err := e.svc.EditShotRaw(id, "san", raw); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestShotCheckStopsOncePassed(t *testing.T) {
+	e := setup(t)
+	t.Setenv("FAKE_CLAUDE_REPLY", reply(t, e.dir, "shots.json", shotEditScript, "Đã tạo script"))
+	id := e.create(t)
+	t.Setenv("FAKE_SHOTCHECK_HANG", "1")
+	start := time.Now()
+	raw := `{"scene":{"layers":[{"type":"characters","items":[{"role":"viet_general","id":"a","x":140}]}]}}`
+	if err := e.svc.EditShotRaw(id, "san", raw); err != nil {
+		t.Fatal(err)
+	}
+	if d := time.Since(start); d > 10*time.Second {
+		t.Fatalf("the check waited for the drawing: %s", d)
+	}
+}
+
+func TestShotCheckSkipsOlderSchemas(t *testing.T) {
+	e := setup(t)
+	id := e.create(t) // validScript is 2.2
+	t.Setenv("FAKE_SHOTCHECK_OUT", headErr)
+	if err := e.svc.EditSlideText(id, "a", "A2", "sa", "Lời A"); err != nil {
+		t.Fatal(err)
+	}
+}

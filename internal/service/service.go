@@ -183,7 +183,71 @@ func (s *Service) validate(ctx context.Context, dir string, script []byte) (errs
 	if res.ExitCode != 0 && len(errs) == 0 {
 		errs = []string{"validate thoát với mã " + fmt.Sprint(res.ExitCode) + ": " + strings.Join(pipeline.Tail(res.Output, 3), " / ")}
 	}
+	if len(errs) == 0 {
+		if sc, perr := scriptmodel.Parse(script); perr == nil && scriptmodel.HasShots(sc.SchemaVersion) {
+			shotErrs, err := s.shotCheck(ctx, tmp)
+			if err != nil {
+				return nil, nil, err
+			}
+			for _, e := range shotErrs {
+				errs = append(errs, strings.ReplaceAll(e, name, "script.json"))
+			}
+		}
+	}
 	return errs, warns, nil
+}
+
+// shotCheckLimit bounds one shot check; past it the check is skipped (render still checks).
+const shotCheckLimit = 90 * time.Second
+
+// shotCheck finds the moving-character errors of an animated script that `validate` misses and
+// render would stop on (pipeline.ShotCheckCmd). It returns no error when the check cannot finish
+// in time: render checks again anyway.
+func (s *Service) shotCheck(ctx context.Context, script string) ([]string, error) {
+	work, err := os.MkdirTemp("", "clip-shotcheck-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(work)
+	tmpDir := filepath.Join(work, "tmp")
+	if err := os.Mkdir(tmpDir, 0o755); err != nil {
+		return nil, err
+	}
+	run, cancel := context.WithTimeout(ctx, shotCheckLimit)
+	defer cancel()
+	var passed atomic.Bool
+	go func() { // the preview's work folder appears once its checks passed: stop the drawing
+		tick := time.NewTicker(100 * time.Millisecond)
+		defer tick.Stop()
+		for {
+			select {
+			case <-run.Done():
+				return
+			case <-tick.C:
+				entries, _ := os.ReadDir(tmpDir)
+				for _, e := range entries {
+					if pipeline.ShotCheckStarted(e.Name()) {
+						passed.Store(true)
+						cancel()
+						return
+					}
+				}
+			}
+		}
+	}()
+	cmd := pipeline.ShotCheckCmd(s.d.Settings(), script, filepath.Join(work, "out", "check.mp4"), tmpDir)
+	res, err := s.d.Runner.Run(run, cmd, nil)
+	switch {
+	case passed.Load():
+		return nil, nil
+	case ctx.Err() != nil:
+		return nil, ctx.Err()
+	case errors.Is(err, runner.ErrCanceled), errors.Is(err, runner.ErrTimeout):
+		return nil, nil
+	case err != nil:
+		return nil, fmt.Errorf("không chạy được bước kiểm tra cảnh quay: %w", err)
+	}
+	return pipeline.ShotErrors(res.Output), nil
 }
 
 // saveVersion writes script+notes as version N+1 and makes it current.
