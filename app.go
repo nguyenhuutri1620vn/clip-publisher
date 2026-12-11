@@ -93,6 +93,7 @@ func (a *App) startup(ctx context.Context) {
 		return
 	}
 	go func() {
+		a.svc.AutoCleanup()
 		if _, err := a.svc.Import(); err != nil {
 			runtime.LogErrorf(ctx, "import: %v", err)
 		}
@@ -239,6 +240,22 @@ func (a *App) SaveSettings(s config.Settings) error {
 	a.settings = s
 	a.mu.Unlock()
 	return nil
+}
+
+// CleanupPreview counts the videos and bytes Cleanup(days) would free, deleting nothing.
+func (a *App) CleanupPreview(days int) (service.CleanupResult, error) {
+	if err := a.ready(); err != nil {
+		return service.CleanupResult{}, err
+	}
+	return a.svc.CleanupPreview(days)
+}
+
+// Cleanup permanently removes the regenerable heavy files of videos untouched for days.
+func (a *App) Cleanup(days int) (service.CleanupResult, error) {
+	if err := a.ready(); err != nil {
+		return service.CleanupResult{}, err
+	}
+	return a.svc.Cleanup(days)
 }
 
 func (a *App) ListVoices() ([]string, error) { return config.ListVoices(a.getSettings()) }
