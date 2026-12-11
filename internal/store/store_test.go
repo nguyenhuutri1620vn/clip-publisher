@@ -202,3 +202,32 @@ func TestSettingsAndReopen(t *testing.T) {
 		t.Fatal("data lost on reopen")
 	}
 }
+
+func TestSetCleanedKeepsUpdatedAt(t *testing.T) {
+	s, _ := openTemp(t)
+	v := newVideo(t, s, "a")
+	before, _ := s.GetVideo(v.ID)
+	if !before.CleanedAt.IsZero() {
+		t.Fatalf("new video cleaned: %v", before.CleanedAt)
+	}
+	at := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
+	if err := s.SetCleaned(v.ID, at); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := s.GetVideo(v.ID)
+	if !got.CleanedAt.Equal(at) || !got.UpdatedAt.Equal(before.UpdatedAt) {
+		t.Fatalf("cleaned %v updated %v (was %v)", got.CleanedAt, got.UpdatedAt, before.UpdatedAt)
+	}
+	if err := s.UpdateVideo(got); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = s.GetVideo(v.ID); !got.CleanedAt.Equal(at) {
+		t.Fatalf("UpdateVideo lost cleaned_at: %v", got.CleanedAt)
+	}
+	if err := s.SetCleaned(v.ID, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = s.GetVideo(v.ID); !got.CleanedAt.IsZero() {
+		t.Fatalf("not cleared: %v", got.CleanedAt)
+	}
+}
