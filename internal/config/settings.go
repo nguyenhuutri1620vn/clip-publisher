@@ -23,7 +23,14 @@ type Settings struct {
 	Workspace    string `json:"workspace"`
 	DefaultVoice string `json:"default_voice"`
 	DefaultMusic string `json:"default_music"`
+	// CleanupDays: videos untouched for this many days get their heavy files removed.
+	CleanupDays int `json:"cleanup_days"`
+	// CleanupAuto runs that cleanup every time the app starts.
+	CleanupAuto bool `json:"cleanup_auto"`
 }
+
+// DefaultCleanupDays is the cleanup age used when none is saved.
+const DefaultCleanupDays = 10
 
 const settingsKey = "settings"
 
@@ -41,6 +48,7 @@ func Defaults(home string, lookPath func(string) (string, error)) Settings {
 		ClaudeBin:    claude,
 		Workspace:    filepath.Join(home, "ClipPublisher"),
 		DefaultVoice: "narrator_mid",
+		CleanupDays:  DefaultCleanupDays,
 	}
 }
 
@@ -94,6 +102,10 @@ func Load(st *store.Store, defaults Settings) (Settings, error) {
 	pick(&out.Workspace, saved.Workspace)
 	pick(&out.DefaultVoice, saved.DefaultVoice)
 	out.DefaultMusic = saved.DefaultMusic
+	if saved.CleanupDays > 0 {
+		out.CleanupDays = saved.CleanupDays
+	}
+	out.CleanupAuto = saved.CleanupAuto
 	return out, nil
 }
 

@@ -55,6 +55,7 @@ export default function Library({videos, selected, onSelect, onNew, onSettings, 
                 {v.duration > 0 && <span>{fmtDuration(v.duration)}</span>}
                 <span>{fmtRelative(v.updatedAt)}</span>
                 {!v.editable && <span className="tag">Chỉ xem</span>}
+                {v.cleaned && <span className="tag" title="Đã dọn dung lượng · bấm Render để tạo lại">Đã dọn</span>}
               </div>
             </div>
           </div>

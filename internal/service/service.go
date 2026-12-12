@@ -51,6 +51,7 @@ type Service struct {
 	vlocks   map[int64]*sync.Mutex
 	// ownedProcess reports whether a process group left by a crashed run is ours to kill.
 	ownedProcess func(pgid int) bool
+	now          func() time.Time // clock for cleanup ages (tests move it)
 }
 
 const (
@@ -76,7 +77,7 @@ func New(d Deps) *Service {
 	return &Service{
 		d: d, renderQ: jobs.NewQueue(), claudeQ: jobs.NewQueue(),
 		progress: map[int64]*ProgressDTO{}, logTail: map[int64][]string{}, warnings: map[string][]string{},
-		vlocks: map[int64]*sync.Mutex{}, ownedProcess: isPipelineGroup,
+		vlocks: map[int64]*sync.Mutex{}, ownedProcess: isPipelineGroup, now: time.Now,
 	}
 }
 

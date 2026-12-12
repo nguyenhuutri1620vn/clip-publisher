@@ -23,6 +23,9 @@ func ThumbCmd(ffmpeg, mp4, outJPG string) runner.Cmd {
 func EnsureThumb(ctx context.Context, r runner.Runner, mp4, outJPG string) error {
 	src, err := os.Stat(mp4)
 	if err != nil {
+		if _, e := os.Stat(outJPG); e == nil {
+			return nil // the mp4 was cleaned up; the thumbnail made earlier still stands
+		}
 		return err
 	}
 	if dst, err := os.Stat(outJPG); err == nil && dst.ModTime().After(src.ModTime()) {
