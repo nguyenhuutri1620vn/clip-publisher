@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -242,4 +243,48 @@ func MusicPath(s Settings, name string) string {
 		return ""
 	}
 	return firstExisting(musicDirs(s), name)
+}
+
+var errNoPreview = errors.New("no preview file")
+
+// listed reports whether name is one of the names list returns (guards preview paths).
+func listed(list func(Settings) ([]string, error), s Settings, name string) bool {
+	names, err := list(s)
+	return err == nil && name != "" && slices.Contains(names, name)
+}
+
+// VoiceSample is the reference recording of a listed voice profile, for the "Nghe thử" button.
+// reference_audio is resolved against the profile's folder, as make-voice-free does. A designed
+// voice (instruct only) has no sample.
+func VoiceSample(s Settings, name string) (string, error) {
+	if !listed(ListVoices, s, name) {
+		return "", errNoPreview
+	}
+	profile := VoiceProfilePath(s, name)
+	raw, err := os.ReadFile(profile)
+	if err != nil {
+		return "", err
+	}
+	var doc struct {
+		ReferenceAudio string `json:"reference_audio"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil || doc.ReferenceAudio == "" {
+		return "", errNoPreview
+	}
+	p := doc.ReferenceAudio
+	if !filepath.IsAbs(p) {
+		p = filepath.Join(filepath.Dir(profile), p)
+	}
+	if st, err := os.Stat(p); err != nil || st.IsDir() {
+		return "", errNoPreview
+	}
+	return p, nil
+}
+
+// MusicFile is the file of a listed music track, for the "Nghe thử" button.
+func MusicFile(s Settings, name string) (string, error) {
+	if !listed(ListMusic, s, name) {
+		return "", errNoPreview
+	}
+	return MusicPath(s, name), nil
 }

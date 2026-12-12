@@ -204,3 +204,57 @@ func TestCleanupSettings(t *testing.T) {
 		t.Fatalf("saved: %d %v", got.CleanupDays, got.CleanupAuto)
 	}
 }
+
+func previewSettings(t *testing.T) Settings {
+	root := t.TempDir()
+	s := Settings{VoiceRepo: filepath.Join(root, "voice"), VideoRepo: filepath.Join(root, "video"), Workspace: filepath.Join(root, "ws")}
+	for _, d := range []string{filepath.Join(s.Workspace, "voices"), filepath.Join(s.VideoRepo, "music")} {
+		os.MkdirAll(d, 0o755)
+	}
+	vd := filepath.Join(s.Workspace, "voices")
+	os.WriteFile(filepath.Join(vd, "a.json"), []byte(`{"engine":"voicestudio","reference_audio":"a.wav","consent":true}`), 0o644)
+	os.WriteFile(filepath.Join(vd, "a.wav"), []byte("RIFF"), 0o644)
+	os.WriteFile(filepath.Join(vd, "design.json"), []byte(`{"engine":"voicestudio","instruct":"male"}`), 0o644)
+	os.WriteFile(filepath.Join(vd, "gone.json"), []byte(`{"engine":"voicestudio","reference_audio":"missing.wav","consent":true}`), 0o644)
+	os.WriteFile(filepath.Join(s.VideoRepo, "music", "Sáo trúc.mp3"), []byte("ID3"), 0o644)
+	return s
+}
+
+func TestVoiceSample(t *testing.T) {
+	s := previewSettings(t)
+	got, err := VoiceSample(s, "a")
+	if err != nil || got != filepath.Join(s.Workspace, "voices", "a.wav") {
+		t.Fatalf("got %q %v", got, err)
+	}
+}
+
+func TestVoiceSampleInstructOnly(t *testing.T) {
+	s := previewSettings(t)
+	for _, n := range []string{"design", "gone"} {
+		if p, err := VoiceSample(s, n); err == nil {
+			t.Fatalf("%s: want error, got %q", n, p)
+		}
+	}
+}
+
+func TestMusicFile(t *testing.T) {
+	s := previewSettings(t)
+	got, err := MusicFile(s, "Sáo trúc.mp3")
+	if err != nil || got != filepath.Join(s.VideoRepo, "music", "Sáo trúc.mp3") {
+		t.Fatalf("got %q %v", got, err)
+	}
+}
+
+func TestPreviewRejectsUnlisted(t *testing.T) {
+	s := previewSettings(t)
+	for _, n := range []string{"../voices/a", "voices/a", "nope", ""} {
+		if p, err := VoiceSample(s, n); err == nil {
+			t.Fatalf("voice %q: want error, got %q", n, p)
+		}
+	}
+	for _, n := range []string{"../music/Sáo trúc.mp3", "music/Sáo trúc.mp3", "nope.mp3", ""} {
+		if p, err := MusicFile(s, n); err == nil {
+			t.Fatalf("music %q: want error, got %q", n, p)
+		}
+	}
+}
