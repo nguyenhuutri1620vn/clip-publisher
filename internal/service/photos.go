@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"clip-publisher/internal/photos"
+	"clip-publisher/internal/scriptmodel"
 )
 
 // photoTimeout bounds one Commons request (search or download).
@@ -27,9 +28,11 @@ func (s *Service) FindPhotos(videoID int64, query string) ([]photos.Candidate, e
 	return s.d.Photos.Search(ctx, query, 5)
 }
 
-// PickPhoto downloads cand into the video folder, cites it in the script, saves a new version and
-// records the photo for slideID. The file is written before the version is saved, so a failed save
-// leaves a stray file but never a version without its file.
+// PickPhoto downloads cand into the video folder, cites it in the script, puts it in slideID's
+// scene as a framed photo (scriptmodel.WithSlidePhoto), saves one new version and records the
+// photo with the slide's previous scene. The file is written before the version is saved, so a
+// failed save leaves a stray file but never a version without its file. A slide inside an
+// animated shot cannot hold a photo: it is refused before anything is downloaded.
 func (s *Service) PickPhoto(videoID int64, slideID string, cand photos.Candidate) error {
 	defer s.lockVideo(videoID)()
 	v, err := s.editable(videoID)
@@ -40,6 +43,9 @@ func (s *Service) PickPhoto(videoID int64, slideID string, cand photos.Candidate
 	if err != nil {
 		return err
 	}
+	if err := sc.CanHoldPhoto(slideID); err != nil {
+		return err
+	}
 	dir := s.videoDir(v)
 	ctx, cancel := context.WithTimeout(context.Background(), photoTimeout)
 	defer cancel()
@@ -47,14 +53,63 @@ func (s *Service) PickPhoto(videoID int64, slideID string, cand photos.Candidate
 	if err != nil {
 		return err
 	}
-	out, err := sc.WithSlideSource(slideID, file.Credit)
+	cited, err := sc.WithSlideSource(slideID, file.Credit)
 	if err != nil {
 		return err
 	}
-	if !bytes.Equal(out, raw) {
+	csc, err := scriptmodel.Parse(cited)
+	if err != nil {
+		return err
+	}
+	out, prev, err := csc.WithSlidePhoto(slideID, file.Rel, photos.ShortCredit(cand))
+	if err != nil {
+		return err
+	}
+	index, err := photos.Index(dir)
+	if err != nil {
+		return err
+	}
+	// Replacing a photo keeps the drawn scene recorded when the first photo went in.
+	if sc.PhotoFile(slideID) != "" {
+		if first := photos.FirstPrev(index[slideID]); first != nil {
+			prev = first
+		}
+	}
+	if !bytes.Equal(out, raw) { // the same photo picked again changes nothing
 		if err := s.saveManual(v, out, "manual", "Thêm ảnh cho cảnh "+slideID); err != nil {
 			return err
 		}
 	}
-	return photos.AddRef(dir, slideID, photos.Ref{SHA256: file.SHA256, File: file.Rel, Credit: file.Credit, PageURL: cand.PageURL})
+	return photos.AddRef(dir, slideID, photos.Ref{SHA256: file.SHA256, File: file.Rel, Credit: file.Credit,
+		PageURL: cand.PageURL, Prev: prev})
+}
+
+// RemovePhoto takes the photo out of slideID's scene and puts back the drawn scene it replaced,
+// as a new version. The photo stays cited in the sources and its file stays on disk.
+func (s *Service) RemovePhoto(videoID int64, slideID string) error {
+	defer s.lockVideo(videoID)()
+	v, err := s.editable(videoID)
+	if err != nil {
+		return err
+	}
+	_, sc, _, err := s.current(v)
+	if err != nil {
+		return err
+	}
+	if sc.PhotoFile(slideID) == "" {
+		return errors.New("Cảnh này chưa có ảnh")
+	}
+	dir := s.videoDir(v)
+	index, err := photos.Index(dir)
+	if err != nil {
+		return err
+	}
+	out, err := sc.WithSlidePhotoRemoved(slideID, photos.FirstPrev(index[slideID]))
+	if err != nil {
+		return err
+	}
+	if err := s.saveManual(v, out, "manual", "Bỏ ảnh ở cảnh "+slideID); err != nil {
+		return err
+	}
+	return photos.RemoveRefs(dir, slideID)
 }

@@ -57,7 +57,7 @@ func (s *Service) addLog(id int64, line string) {
 	s.d.Emit("job:log", map[string]any{"videoId": id, "line": line})
 }
 
-// Preview draws the slide PNGs of the current version (PRD F4.3). Status is unchanged.
+// Preview draws the slide PNGs, or per-shot contact sheets for 2.6, of the current version (PRD F4.3). Status is unchanged.
 func (s *Service) Preview(videoID int64) error {
 	defer s.lockVideo(videoID)()
 	return s.preview(videoID)

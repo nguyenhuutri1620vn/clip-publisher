@@ -29,12 +29,28 @@ Reply with ONE JSON object and nothing else (no prose, no code fences):
 {"script": <the complete script.json>, "notes": {"slides": {"<slide id>": {"note": "...", "time_hint": "..."}}}, "summary": "<one short Vietnamese sentence describing what you did or changed>"}
 
 Rules:
-- "schema_version": "2.4". Follow the CONTRACT exactly; use only layer types, templates, roles and fields it defines.
+- "schema_version": "2.6". Follow the CONTRACT exactly; use only layer types, templates, roles and fields it defines.
 - Characters: match each person's sex. Women use the ancient_female roles (leader, general, general_alt, boat_crew).
   Men use the warrior_male roles: viet_general / viet_soldier for Vietnamese men, northern_general / northern_soldier
   for northern (Chinese) invaders. Never draw a man with a female role. Each kit accepts only its own props.
 - "Chữ trên hình" -> slide "title" (short) and "subtitle"; "Lời đọc" -> "narration" (Vietnamese, max 600 chars).
-- "Hình ảnh" -> the closest "scene" built from the CONTRACT's templates/layers, plus a fitting "motion" and "transition".
+- "Hình ảnh" -> the closest scene built from the CONTRACT's templates/layers. Videos are animated (CONTRACT Appendix A.9):
+  - Group consecutive slides that share one place into a SHOT: top-level "shots": {"<shot id>": {"scene", "actors",
+    "camera", "transition", "living", "particles", "auto_sfx"}}; each of those slides sets "shot": "<shot id>" and
+    carries NO "scene", "living", "motion" or "transition" (the shot holds them). Consecutive slides form a shot; a
+    shot id never reappears after another shot. Shot ids match ^[a-z0-9][a-z0-9_-]{0,31}$.
+  - A layer or character with an "id" is an actor ("camera" is reserved); "actors" adds layer actors not in the scene
+    (layer scenes only). No "image" layers inside a declared shot.
+  - A slide's "moves" are timed from that slide's start ("at", "for" in seconds, "ease"). Each move has "actor" and
+    exactly one of: "to" {x, y, rotate, scale, opacity, mirror} (camera: x, y = view centre, scale = zoom 0.25–8),
+    "action" (character: rally, bow, kneel, sit, stand_up, raise_flag, look), "walk_to" [x, y] with "for" > 0
+    (character), or "follow": "<actor id>" (camera only). Never two moves of one actor on the same property at once.
+  - Shot "transition": "cut", "dissolve", {"kind": "match", "from": "<actor of previous shot>", "to": "<actor of this shot>"}
+    or {"kind": "follow", "direction": "left|right|up|down"}. Transitions never add time.
+  - A slide without "shot" is its own one-slide shot with its own "scene" (and "transition": "cut" or "dissolve" only).
+  - Every slide must still SHOW what its narration names. Connecting action between slides is fine, but never invent
+    history: movement only stages what the narration says. Arrows and weapons never point or fly at people.
+    Keep human figures few (a handful per shot), and move only the ones the story needs.
 - "Thời gian" goes ONLY into notes.slides.<id>.time_hint (verbatim, e.g. "0:04 – 0:12"); never into the script. Slide length comes from the voice.
 - Each slide "id" is a Vietnamese slug without diacritics matching ^[a-z0-9][a-z0-9_-]{0,31}$, unique.
 - A narration must be speakable in 0.3–14 seconds (about 40 syllables max); a slide lasts at most 15 s. Split long scenes.

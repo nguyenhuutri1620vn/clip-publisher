@@ -349,11 +349,56 @@ func TestPreview(t *testing.T) {
 	}
 	e.svc.WaitIdle()
 	d, _ := e.svc.Detail(id)
-	if d.Slides[0].PreviewURL == "" || !strings.Contains(d.Slides[1].PreviewURL, "02.png") {
+	if d.Slides[0].PreviewURL == "" || !strings.Contains(d.Slides[1].PreviewURL, "02.png") || d.Slides[0].PreviewShot != "" {
 		t.Fatalf("%+v", d.Slides)
 	}
 	if d.Video.Status != "SCRIPT_REVIEW" {
 		t.Fatal("preview changed status")
+	}
+}
+
+const shotScript = `{"schema_version":"2.6","title":"Nỏ thần","sources":["Lĩnh Nam chích quái [CẦN KIỂM TRA: trang]"],
+"shots":{"pond":{"scene":{"layers":[{"type":"river"},{"type":"artwork","name":"turtle","id":"turtle"}]}}},
+"slides":[{"id":"a","title":"A","narration":"Lời A","shot":"pond","moves":[{"actor":"turtle","for":1,"to":{"x":400}}]},
+{"id":"b","title":"B","narration":"Lời B","shot":"pond"},
+{"id":"c","title":"C","narration":"Lời C","scene":{"layers":[{"type":"sun"}]}}]}`
+
+func TestPreviewShotContactSheets(t *testing.T) {
+	e := setup(t)
+	t.Setenv("FAKE_CLAUDE_REPLY", reply(t, e.dir, "shots.json", shotScript, "Đã tạo script"))
+	t.Setenv("FAKE_PREVIEW_SHOTS", "pond _c")
+	id := e.create(t)
+	if err := e.svc.Preview(id); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.WaitIdle()
+	d, _ := e.svc.Detail(id)
+	if len(d.Slides) != 3 {
+		t.Fatalf("%+v", d.Slides)
+	}
+	for i, want := range []string{"shots/pond.png", "shots/pond.png", "shots/_c.png"} {
+		if !strings.HasSuffix(d.Slides[i].PreviewURL, want) {
+			t.Errorf("slide %d preview %q, want …%s", i, d.Slides[i].PreviewURL, want)
+		}
+		if d.Slides[i].PreviewShot == "" {
+			t.Errorf("slide %d: previewShot not set", i)
+		}
+	}
+	if d.Slides[0].SceneSummary != "shot: pond · layers: river, artwork" || d.Slides[2].SceneSummary != "layers: sun" {
+		t.Errorf("summaries %q / %q", d.Slides[0].SceneSummary, d.Slides[2].SceneSummary)
+	}
+}
+
+func TestPreviewPNGRejectsBadShotID(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "shots"), 0o755)
+	os.WriteFile(filepath.Join(dir, "secret.png"), []byte("x"), 0o644)
+	os.WriteFile(filepath.Join(dir, "shots", "ok.png"), []byte("x"), 0o644)
+	if previewPNG(dir, 0, "../secret") != "" || previewPNG(dir, 0, "..") != "" {
+		t.Fatal("path escape accepted")
+	}
+	if previewPNG(dir, 0, "ok") == "" || previewPNG(dir, 0, "missing") != "" {
+		t.Fatal("lookup")
 	}
 }
 
@@ -375,7 +420,7 @@ func TestDeleteAppVideoTrashesFolder(t *testing.T) {
 func TestValidatorWarningsCleaned(t *testing.T) {
 	e := setup(t)
 	t.Setenv("FAKE_VALIDATE_OUT", "WARN script.json › slides: narration present but no --audio: slides use auto timing and no voice\n"+
-		"WARN .validate.json › slides[1].subtitle: text auto-shrunk to 42 px")
+		"WARN {script} › slides[1].subtitle: text auto-shrunk to 42 px")
 	id := e.create(t)
 	d, _ := e.svc.Detail(id)
 	var msgs []string
@@ -383,9 +428,42 @@ func TestValidatorWarningsCleaned(t *testing.T) {
 		msgs = append(msgs, w.Message)
 	}
 	joined := strings.Join(msgs, "|")
-	if strings.Contains(joined, "no --audio") || strings.Contains(joined, ".validate.json") ||
+	if strings.Contains(joined, "no --audio") || strings.Contains(joined, ".validate") ||
 		!strings.Contains(joined, "script.json › slides[1].subtitle") {
 		t.Fatalf("%q", joined)
+	}
+}
+
+// After a restart the warning cache is empty: Detail answers at once and validates in the
+// background, then video:changed brings the warnings in.
+func TestValidatorWarningsAfterRestartRunInBackground(t *testing.T) {
+	e := setup(t)
+	t.Setenv("FAKE_VALIDATE_OUT", "WARN {script} › slides[1].subtitle: text auto-shrunk to 42 px")
+	id := e.create(t)
+	e.svc.mu.Lock()
+	e.svc.warnings = map[string][]string{} // as after a restart
+	e.svc.mu.Unlock()
+	has := func() bool {
+		d, err := e.svc.Detail(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range d.Warnings {
+			if strings.Contains(w.Message, "auto-shrunk") {
+				return true
+			}
+		}
+		return false
+	}
+	if has() {
+		t.Fatal("first Detail waited for validate")
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for !has() {
+		if time.Now().After(deadline) {
+			t.Fatal("background validate never filled the cache")
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }
 
@@ -637,5 +715,128 @@ func TestDeleteDraftImportOnlyForgets(t *testing.T) {
 	}
 	if _, err := e.st.GetVideo(draft.ID); !errors.Is(err, store.ErrNotFound) {
 		t.Fatal("row not deleted")
+	}
+}
+
+func TestSetMusicAppliesToNextRender(t *testing.T) {
+	e := setup(t)
+	id := e.create(t)
+	musicDir := filepath.Join(e.dir, "mvf", "music")
+	os.MkdirAll(musicDir, 0o755)
+	os.WriteFile(filepath.Join(musicDir, "trong_dong.mp3"), []byte("x"), 0o644)
+
+	if err := e.svc.SetMusic(id, "missing.mp3"); err == nil {
+		t.Fatal("unknown music accepted")
+	}
+	if err := e.svc.SetMusic(id, "trong_dong.mp3"); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := e.st.GetVideo(id); v.Music != "trong_dong.mp3" {
+		t.Fatalf("music %q", v.Music)
+	}
+	if err := e.svc.Render(id); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.WaitIdle()
+	r, _ := e.st.LatestRender(id, "render")
+	logb, _ := os.ReadFile(r.LogPath)
+	if !strings.Contains(string(logb), "--music "+filepath.Join(musicDir, "trong_dong.mp3")) {
+		t.Fatalf("log %q", logb)
+	}
+
+	if err := e.svc.SetMusic(id, ""); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := e.st.GetVideo(id); v.Music != "" {
+		t.Fatalf("music not cleared: %q", v.Music)
+	}
+}
+
+const shotEditScript = `{"schema_version":"2.6","title":"Nỏ thần","sources":["Lĩnh Nam chích quái [CẦN KIỂM TRA: trang]"],
+"shots":{"san":{"scene":{"layers":[{"type":"characters","items":[{"role":"viet_general","id":"a","x":220}]}]}}},
+"slides":[{"id":"a","title":"A","subtitle":"sa","narration":"Lời A","shot":"san"},{"id":"b","title":"B","subtitle":"sb","narration":"Lời B","shot":"san","claim":true,"source":0}]}`
+
+func TestEditShotRawCreatesVersion(t *testing.T) {
+	e := setup(t)
+	t.Setenv("FAKE_CLAUDE_REPLY", reply(t, e.dir, "shots.json", shotEditScript, "Đã tạo script"))
+	id := e.create(t)
+	d, err := e.svc.Detail(id)
+	if err != nil || len(d.Shots) != 1 || d.Shots[0].ID != "san" || !strings.Contains(squash(d.Shots[0].RawJSON), `"x":220`) ||
+		d.Slides[0].Shot != "san" {
+		t.Fatalf("%+v %v", d.Shots, err)
+	}
+	raw := `{"scene":{"layers":[{"type":"characters","items":[{"role":"viet_general","id":"a","x":140}]}]}}`
+	if err := e.svc.EditShotRaw(id, "san", raw); err != nil {
+		t.Fatal(err)
+	}
+	v, _ := e.st.GetVideo(id)
+	if v.CurrentVersion != 2 {
+		t.Fatalf("version %d", v.CurrentVersion)
+	}
+	d, _ = e.svc.Detail(id)
+	if !strings.Contains(squash(d.Shots[0].RawJSON), `"x":140`) {
+		t.Fatalf("not saved: %s", d.Shots[0].RawJSON)
+	}
+	vs, _ := e.st.ListVersions(id)
+	if vs[len(vs)-1].Summary != "Sửa JSON cảnh quay san" {
+		t.Fatalf("%+v", vs)
+	}
+	if err := e.svc.EditShotRaw(id, "khong-co", raw); err == nil {
+		t.Fatal("unknown shot accepted")
+	}
+}
+
+func squash(s string) string { return strings.Join(strings.Fields(s), "") }
+
+const headErr = `ERROR {script} › slides[0].moves[0]: character actor "a" reaches the head of "b" while it moves`
+
+func TestShotCheckRefusesHeadCollision(t *testing.T) {
+	e := setup(t)
+	t.Setenv("FAKE_CLAUDE_REPLY", reply(t, e.dir, "shots.json", shotEditScript, "Đã tạo script"))
+	id := e.create(t)
+	t.Setenv("FAKE_SHOTCHECK_OUT", headErr)
+	raw := `{"scene":{"layers":[{"type":"characters","items":[{"role":"viet_general","id":"a","x":140}]}]}}`
+	err := e.svc.EditShotRaw(id, "san", raw)
+	if err == nil || !strings.Contains(err.Error(), `script.json › slides[0].moves[0]: character actor "a" reaches the head of "b"`) {
+		t.Fatalf("want head error naming script.json, got %v", err)
+	}
+	if v, _ := e.st.GetVideo(id); v.CurrentVersion != 1 {
+		t.Fatalf("version saved despite the error: %d", v.CurrentVersion)
+	}
+}
+
+func TestShotCheckIgnoresTimingErrors(t *testing.T) {
+	e := setup(t)
+	t.Setenv("FAKE_CLAUDE_REPLY", reply(t, e.dir, "shots.json", shotEditScript, "Đã tạo script"))
+	id := e.create(t)
+	// Camera overlaps depend on slide durations, which the app only estimates before voices exist.
+	t.Setenv("FAKE_SHOTCHECK_OUT", `ERROR {script} › slides[1].moves[0]: moves of "camera" in shot "san" overlap on scale, x, y: starts at 3.5s and 7.7s`)
+	raw := `{"scene":{"layers":[{"type":"characters","items":[{"role":"viet_general","id":"a","x":140}]}]}}`
+	if err := e.svc.EditShotRaw(id, "san", raw); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestShotCheckStopsOncePassed(t *testing.T) {
+	e := setup(t)
+	t.Setenv("FAKE_CLAUDE_REPLY", reply(t, e.dir, "shots.json", shotEditScript, "Đã tạo script"))
+	id := e.create(t)
+	t.Setenv("FAKE_SHOTCHECK_HANG", "1")
+	start := time.Now()
+	raw := `{"scene":{"layers":[{"type":"characters","items":[{"role":"viet_general","id":"a","x":140}]}]}}`
+	if err := e.svc.EditShotRaw(id, "san", raw); err != nil {
+		t.Fatal(err)
+	}
+	if d := time.Since(start); d > 10*time.Second {
+		t.Fatalf("the check waited for the drawing: %s", d)
+	}
+}
+
+func TestShotCheckSkipsOlderSchemas(t *testing.T) {
+	e := setup(t)
+	id := e.create(t) // validScript is 2.2
+	t.Setenv("FAKE_SHOTCHECK_OUT", headErr)
+	if err := e.svc.EditSlideText(id, "a", "A2", "sa", "Lời A"); err != nil {
+		t.Fatal(err)
 	}
 }

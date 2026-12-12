@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -45,6 +46,20 @@ func TestSearchFiltersLicenses(t *testing.T) {
 	}
 	if got[0].Title != "File:A.jpg" || got[0].Author != "Tác giả A" {
 		t.Fatalf("first result: %+v", got[0])
+	}
+}
+
+// Commons sends some extmetadata values as numbers, booleans or language maps; they must not
+// break the whole response.
+func TestSearchToleratesNonStringMetadata(t *testing.T) {
+	body := `{"query":{"pages":{"1":{"index":1,"title":"File:N.jpg","imageinfo":[{"url":"FULL","thumburl":"THUMB","descriptionurl":"PAGE","width":800,"height":600,"mime":"image/jpeg","extmetadata":{"CommonsMetadataExtension":{"value":1.2},"Restrictions":{"value":true},"ImageDescription":{"value":{"vi":"mô tả","en":"desc"}},"Categories":{"value":null},"LicenseShortName":{"value":"CC BY 4.0"},"Artist":{"value":"N"},"LicenseUrl":{"value":""}}}]}}}}`
+	_, c := commonsServer(t, body)
+	got, err := c.Search(context.Background(), "x", 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].License != "CC BY 4.0" || got[0].Author != "N" {
+		t.Fatalf("got %+v", got)
 	}
 }
 
@@ -147,5 +162,38 @@ func TestAddRefIsIdempotentPerSHA(t *testing.T) {
 	}
 	if len(idx["hook"]) != 1 {
 		t.Fatalf("want 1 ref, got %+v", idx["hook"])
+	}
+}
+
+func TestShortCreditCut(t *testing.T) {
+	if got := ShortCredit(Candidate{Author: "A", License: "CC BY 4.0"}); got != "Ảnh: A / Wikimedia, CC BY 4.0" {
+		t.Fatalf("short: %q", got)
+	}
+	if got := ShortCredit(Candidate{License: "PD"}); !strings.Contains(got, "không rõ tác giả") {
+		t.Fatalf("no author: %q", got)
+	}
+	got := ShortCredit(Candidate{Author: strings.Repeat("Nguyễn ", 30), License: "CC BY-SA 4.0"})
+	if n := len([]rune(got)); n > 80 || !strings.HasSuffix(got, "…") {
+		t.Fatalf("cut: %d %q", n, got)
+	}
+}
+
+func TestRemoveRefsAndFirstPrev(t *testing.T) {
+	dir := t.TempDir()
+	AddRef(dir, "a", Ref{SHA256: "1", Prev: []byte(`{"motion":"pan_left"}`)})
+	AddRef(dir, "a", Ref{SHA256: "2", Prev: []byte(`{"motion":"push_in"}`)})
+	AddRef(dir, "b", Ref{SHA256: "3"})
+	m, _ := Index(dir)
+	var c bytes.Buffer
+	json.Compact(&c, FirstPrev(m["a"]))
+	if c.String() != `{"motion":"pan_left"}` {
+		t.Fatalf("first prev %s", FirstPrev(m["a"]))
+	}
+	if err := RemoveRefs(dir, "a"); err != nil {
+		t.Fatal(err)
+	}
+	m, _ = Index(dir)
+	if len(m["a"]) != 0 || len(m["b"]) != 1 {
+		t.Fatalf("index %+v", m)
 	}
 }

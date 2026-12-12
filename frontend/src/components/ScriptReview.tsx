@@ -1,5 +1,5 @@
 import {Fragment, useState} from 'react';
-import {api, Candidate, errText, fmtDuration, SlideDTO, VideoDetail} from '../api';
+import {api, Candidate, errText, fmtDuration, ShotDTO, SlideDTO, VideoDetail} from '../api';
 
 type Props = {
   d: VideoDetail;
@@ -44,11 +44,17 @@ export default function ScriptReview({d, busy, currentSlide, onSeek, act}: Props
 
       {scriptWarnings.map((w, i) => <div key={i} className="banner warn">{w.message}</div>)}
 
-      {d.slides.map((s, i) => (
-        <SlideCard key={s.id} index={i + 1} s={s} videoId={d.video.id} busy={busy}
-                   warnings={slideWarnings(s.id).map(w => w.message)}
-                   current={s.id === currentSlide} onSeek={onSeek} act={act}/>
-      ))}
+      {d.slides.map((s, i) => {
+        const shot = s.shot && s.shot !== d.slides[i - 1]?.shot ? (d.shots ?? []).find(sh => sh.id === s.shot) : undefined;
+        return (
+          <Fragment key={s.id}>
+            {shot && <ShotCard shot={shot} slides={shotSlides(d.slides, shot.id)} videoId={d.video.id} busy={busy}/>}
+            <SlideCard index={i + 1} s={s} videoId={d.video.id} busy={busy}
+                       warnings={slideWarnings(s.id).map(w => w.message)}
+                       current={s.id === currentSlide} onSeek={onSeek} act={act}/>
+          </Fragment>
+        );
+      })}
 
       {d.sources.length > 0 && (
         <>
@@ -57,6 +63,53 @@ export default function ScriptReview({d, busy, currentSlide, onSeek, act}: Props
             {d.sources.map((src, i) => <li key={i}><Marked text={src.text}/></li>)}
           </ol>
         </>
+      )}
+    </div>
+  );
+}
+
+/** "cảnh 9–11": the 1-based numbers of the slides in shot id. */
+function shotSlides(slides: SlideDTO[], id: string): string {
+  const n = slides.flatMap((s, i) => s.shot === id ? [i + 1] : []);
+  if (n.length === 0) return '';
+  return n.length === 1 ? `cảnh ${n[0]}` : `cảnh ${n[0]}–${n[n.length - 1]}`;
+}
+
+/** One animated shot (schema 2.6+): where its characters stand, its layers and camera, edited as JSON. */
+function ShotCard({shot, slides, videoId, busy}: {shot: ShotDTO; slides: string; videoId: number; busy: boolean}) {
+  const [editing, setEditing] = useState(false);
+  const [json, setJson] = useState('');
+  const [err, setErr] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const open = () => {
+    setJson(JSON.stringify(JSON.parse(shot.rawJson), null, 2));
+    setErr(''); setEditing(true);
+  };
+  const save = () => {
+    setSaving(true);
+    api.EditShotRaw(videoId, shot.id, json)
+      .then(() => setEditing(false)).catch(e => setErr(errText(e))).finally(() => setSaving(false));
+  };
+
+  return (
+    <div className="shot-card">
+      <div className="slide-meta">
+        <span>Cảnh quay <b>{shot.id}</b>{slides && ` · ${slides}`}</span>
+        <span className="grow"/>
+        {!editing && <button className="link" disabled={busy} onClick={open}>Sửa JSON cảnh quay</button>}
+      </div>
+      {editing && (
+        <div className="slide-edit">
+          <div className="dim small">Vị trí nhân vật (x), lớp cảnh, camera… dùng chung cho {slides || 'các cảnh của cảnh quay này'}.</div>
+          <textarea className="json" value={json} onChange={e => setJson(e.target.value)} spellCheck={false}
+                    aria-label={`JSON cảnh quay ${shot.id}`}/>
+          {err && <div className="banner error">{err}</div>}
+          <div className="toolbar">
+            <button className="primary" disabled={saving} onClick={save}>{saving ? 'Đang kiểm tra…' : 'Lưu thành bản mới'}</button>
+            <button onClick={() => setEditing(false)}>Huỷ</button>
+          </div>
+        </div>
       )}
     </div>
   );
@@ -76,6 +129,7 @@ function SlideCard({index, s, videoId, busy, warnings, current, onSeek}: CardPro
   const [json, setJson] = useState(s.rawJson);
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [photoQ, setPhotoQ] = useState((s.photoQueries ?? [])[0] ?? '');
   const [cands, setCands] = useState<Candidate[] | null>(null);
@@ -96,6 +150,13 @@ function SlideCard({index, s, videoId, busy, warnings, current, onSeek}: CardPro
     // Success also emits video:changed, which reloads the card with the new version and credit.
     api.PickPhoto(videoId, s.id, c)
       .then(() => { setPhotoOpen(false); setCands(null); })
+      .catch(e => setPhotoErr(errText(e)))
+      .finally(() => setPhotoBusy(false));
+  };
+
+  const removePhoto = () => {
+    setPhotoBusy(true); setPhotoErr('');
+    api.RemovePhoto(videoId, s.id)
       .catch(e => setPhotoErr(errText(e)))
       .finally(() => setPhotoBusy(false));
   };
@@ -172,7 +233,18 @@ function SlideCard({index, s, videoId, busy, warnings, current, onSeek}: CardPro
             )}
           </div>
         )}
-        {(s.photos ?? []).map(p => <div key={p.sha256} className="slide-credit small dim">{p.credit}</div>)}
+        {s.photoUrl && (
+          <div className="slide-photo">
+            <img src={s.photoUrl} alt={`Ảnh trong cảnh ${index}`}/>
+            <div className="grow small dim">
+              Ảnh này hiện trong video (khung sơn mài, máy quay đẩy vào).
+              {(s.photos ?? []).map(p => <div key={p.sha256} className="slide-credit">{p.credit}</div>)}
+            </div>
+            <button disabled={busy || photoBusy} onClick={removePhoto}>{photoBusy && !photoOpen ? 'Đang bỏ…' : 'Bỏ ảnh'}</button>
+          </div>
+        )}
+        {!s.photoUrl && (s.photos ?? []).map(p => <div key={p.sha256} className="slide-credit small dim">{p.credit}</div>)}
+        {!photoOpen && photoErr && <div className="banner error">{photoErr}</div>}
         <div className="slide-meta">
           {s.sceneSummary && <span>Hình: {s.sceneSummary}</span>}
           {s.timeHint && <span>Kịch bản: {s.timeHint}</span>}
@@ -181,11 +253,23 @@ function SlideCard({index, s, videoId, busy, warnings, current, onSeek}: CardPro
           {s.startSec > 0 || index === 1 ? (
             <button className="link" onClick={() => onSeek(s.startSec)}>Xem cảnh này</button>
           ) : null}
-          {!editing && <button className="link" disabled={busy} onClick={() => setPhotoOpen(o => !o)}>Tìm ảnh</button>}
+          {!editing && (s.shot ? (
+            <button className="link" disabled title="Cảnh này nằm trong cảnh quay hoạt hình: make-video-free chưa cho đặt ảnh trong cảnh quay">Tìm ảnh</button>
+          ) : (
+            <button className="link" disabled={busy} onClick={() => setPhotoOpen(o => !o)}>{s.photoUrl ? 'Đổi ảnh' : 'Tìm ảnh'}</button>
+          ))}
           {!editing && <button className="link" disabled={busy} onClick={open}>Sửa</button>}
         </div>
       </div>
-      {s.previewUrl ? <img className="slide-png" src={s.previewUrl} alt={`Khung hình cảnh ${index}`}/> : <div/>}
+      {s.previewUrl && s.previewShot ? (
+        <img className="slide-png sheet" src={s.previewUrl} alt={`Các khung hình của cảnh quay ${s.previewShot}`}
+             title={sheetOpen ? 'Thu nhỏ' : `Cảnh quay ${s.previewShot}: bấm để xem các khung hình`}
+             onClick={() => setSheetOpen(o => !o)}/>
+      ) : s.previewUrl ? <img className="slide-png" src={s.previewUrl} alt={`Khung hình cảnh ${index}`}/> : <div/>}
+      {sheetOpen && s.previewUrl && s.previewShot && (
+        <img className="slide-sheet-full" src={s.previewUrl} alt={`Các khung hình của cảnh quay ${s.previewShot}`}
+             onClick={() => setSheetOpen(false)}/>
+      )}
     </div>
   );
 }

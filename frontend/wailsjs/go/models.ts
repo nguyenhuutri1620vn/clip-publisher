@@ -6,6 +6,7 @@ export namespace config {
 	    video_python: string;
 	    voice_bin: string;
 	    claude_bin: string;
+	    claude_model: string;
 	    workspace: string;
 	    default_voice: string;
 	    default_music: string;
@@ -23,6 +24,7 @@ export namespace config {
 	        this.video_python = source["video_python"];
 	        this.voice_bin = source["voice_bin"];
 	        this.claude_bin = source["claude_bin"];
+	        this.claude_model = source["claude_model"];
 	        this.workspace = source["workspace"];
 	        this.default_voice = source["default_voice"];
 	        this.default_music = source["default_music"];
@@ -68,6 +70,7 @@ export namespace photos {
 	    file: string;
 	    credit: string;
 	    pageUrl: string;
+	    prev?: number[];
 	
 	    static createFrom(source: any = {}) {
 	        return new Ref(source);
@@ -79,6 +82,7 @@ export namespace photos {
 	        this.file = source["file"];
 	        this.credit = source["credit"];
 	        this.pageUrl = source["pageUrl"];
+	        this.prev = source["prev"];
 	    }
 	}
 
@@ -214,6 +218,20 @@ export namespace service {
 	        this.missing = source["missing"];
 	    }
 	}
+	export class ShotDTO {
+	    id: string;
+	    rawJson: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ShotDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.rawJson = source["rawJson"];
+	    }
+	}
 	export class SlideDTO {
 	    id: string;
 	    title: string;
@@ -226,8 +244,11 @@ export namespace service {
 	    needsCheck: boolean;
 	    estSeconds: number;
 	    previewUrl: string;
+	    previewShot: string;
 	    startSec: number;
 	    rawJson: string;
+	    shot: string;
+	    photoUrl: string;
 	    photoQueries: string[];
 	    photos: photos.Ref[];
 	
@@ -248,8 +269,11 @@ export namespace service {
 	        this.needsCheck = source["needsCheck"];
 	        this.estSeconds = source["estSeconds"];
 	        this.previewUrl = source["previewUrl"];
+	        this.previewShot = source["previewShot"];
 	        this.startSec = source["startSec"];
 	        this.rawJson = source["rawJson"];
+	        this.shot = source["shot"];
+	        this.photoUrl = source["photoUrl"];
 	        this.photoQueries = source["photoQueries"];
 	        this.photos = this.convertValues(source["photos"], photos.Ref);
 	    }
@@ -345,6 +369,7 @@ export namespace service {
 	    currentVersion: number;
 	    versions: VersionDTO[];
 	    slides: SlideDTO[];
+	    shots: ShotDTO[];
 	    sources: SourceDTO[];
 	    warnings: scriptmodel.Warning[];
 	    changes: scriptmodel.SlideChange[];
@@ -365,6 +390,7 @@ export namespace service {
 	        this.currentVersion = source["currentVersion"];
 	        this.versions = this.convertValues(source["versions"], VersionDTO);
 	        this.slides = this.convertValues(source["slides"], SlideDTO);
+	        this.shots = this.convertValues(source["shots"], ShotDTO);
 	        this.sources = this.convertValues(source["sources"], SourceDTO);
 	        this.warnings = this.convertValues(source["warnings"], scriptmodel.Warning);
 	        this.changes = this.convertValues(source["changes"], scriptmodel.SlideChange);

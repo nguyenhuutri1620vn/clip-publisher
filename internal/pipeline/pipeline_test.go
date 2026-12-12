@@ -11,6 +11,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"clip-publisher/internal/config"
 	"clip-publisher/internal/runner"
@@ -149,6 +150,29 @@ func TestPendingVoices(t *testing.T) {
 	}
 }
 
+// A voice older than its .txt is re-recorded by make_video.py even though the text matches, and
+// the .txt is compared the way export-narration normalises it.
+func TestPendingVoicesFollowsMakeVideo(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
+	write := func(name, body string, mod time.Time) {
+		p := filepath.Join(dir, name)
+		os.WriteFile(p, []byte(body), 0o644)
+		os.Chtimes(p, mod, mod)
+	}
+	write("stale.txt", "Lời\n", now)
+	write("stale.wav", "", now.Add(-time.Minute)) // recording failed after the text changed
+	write("tidy.txt", "Dòng một\nDòng hai\n", now.Add(-time.Minute))
+	write("tidy.wav", "", now)
+	s := &scriptmodel.Script{Slides: []scriptmodel.Slide{
+		{ID: "stale", Narration: "Lời"},
+		{ID: "tidy", Narration: "\nDòng một  \r\nDòng hai\t\n\n"},
+	}}
+	if n := PendingVoices(dir, s); n != 1 {
+		t.Fatalf("pending %d, want 1 (only stale)", n)
+	}
+}
+
 func TestReportAndStarts(t *testing.T) {
 	r, err := ReadReport("testdata/report.json")
 	if err != nil {
@@ -205,5 +229,23 @@ func TestDoctorReportsFailure(t *testing.T) {
 		if !isClaude && (!c.OK || c.Detail != "ok 1.0") {
 			t.Fatalf("check %+v", c)
 		}
+	}
+}
+
+func TestShotErrorsKeepsCharacterRules(t *testing.T) {
+	out := strings.Join([]string{
+		"0 errors, 2 warnings",
+		`ERROR s.json › slides[2].moves[0]: moves of "camera" in shot "x" overlap on scale, x, y: starts at 1s and 2s`,
+		`ERROR s.json › slides[5].moves[0]: character actor "le_loi" reaches the head of "tuong_3" while it moves`,
+		`ERROR s.json › slides[6].moves[1]: character actor "a" overlaps the title during shot "x" (union box …)`,
+		`ERROR s.json › slides[7].moves[0]: character actor "b" stands in a formation: it cannot move`,
+		"4 errors, 0 warnings",
+	}, "\n")
+	got := ShotErrors(out)
+	if len(got) != 3 || !strings.Contains(got[0], "reaches the head") {
+		t.Fatalf("%q", got)
+	}
+	if !ShotCheckStarted("history-shorts-preview-abc123") || ShotCheckStarted("history-shorts-living-1") {
+		t.Fatal("ShotCheckStarted")
 	}
 }

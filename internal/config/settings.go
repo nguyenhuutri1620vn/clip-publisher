@@ -18,6 +18,7 @@ type Settings struct {
 	VideoPython  string `json:"video_python"`
 	VoiceBin     string `json:"voice_bin"`
 	ClaudeBin    string `json:"claude_bin"`
+	ClaudeModel  string `json:"claude_model"` // passed as `claude --model`; ClaudeModelCLI = the CLI's own default
 	Workspace    string `json:"workspace"`
 	DefaultVoice string `json:"default_voice"`
 	DefaultMusic string `json:"default_music"`
@@ -32,6 +33,20 @@ const DefaultCleanupDays = 10
 
 const settingsKey = "settings"
 
+// ClaudeModelCLI means "do not pass --model": Claude Code uses its own default model.
+const ClaudeModelCLI = "default"
+
+// ClaudeModels are the model choices offered in Settings, cheapest first.
+var ClaudeModels = []string{"haiku", "sonnet", "opus", ClaudeModelCLI}
+
+// ClaudeModelArgs returns the `--model` arguments for s (none for ClaudeModelCLI or empty).
+func ClaudeModelArgs(s Settings) []string {
+	if s.ClaudeModel == "" || s.ClaudeModel == ClaudeModelCLI {
+		return nil
+	}
+	return []string{"--model", s.ClaudeModel}
+}
+
 // Defaults returns the settings for a home directory.
 func Defaults(home string, lookPath func(string) (string, error)) Settings {
 	code := filepath.Join(home, "Documents", "Code")
@@ -44,6 +59,7 @@ func Defaults(home string, lookPath func(string) (string, error)) Settings {
 		VideoPython:  filepath.Join(video, ".venv", "bin", "python"),
 		VoiceBin:     filepath.Join(voice, ".venv", "bin", "make-voice-free"),
 		ClaudeBin:    claude,
+		ClaudeModel:  "haiku",
 		Workspace:    filepath.Join(home, "ClipPublisher"),
 		DefaultVoice: "narrator_mid",
 		CleanupDays:  DefaultCleanupDays,
@@ -97,6 +113,7 @@ func Load(st *store.Store, defaults Settings) (Settings, error) {
 	if saved.ClaudeBin != "claude" { // a bare name cannot be resolved under Finder's PATH
 		pick(&out.ClaudeBin, saved.ClaudeBin)
 	}
+	pick(&out.ClaudeModel, saved.ClaudeModel)
 	pick(&out.Workspace, saved.Workspace)
 	pick(&out.DefaultVoice, saved.DefaultVoice)
 	out.DefaultMusic = saved.DefaultMusic

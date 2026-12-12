@@ -26,6 +26,10 @@ export function Delete(arg1) {
   return window['go']['main']['App']['Delete'](arg1);
 }
 
+export function EditShotRaw(arg1, arg2, arg3) {
+  return window['go']['main']['App']['EditShotRaw'](arg1, arg2, arg3);
+}
+
 export function EditSlideRaw(arg1, arg2, arg3) {
   return window['go']['main']['App']['EditSlideRaw'](arg1, arg2, arg3);
 }
@@ -78,6 +82,10 @@ export function Preview(arg1) {
   return window['go']['main']['App']['Preview'](arg1);
 }
 
+export function RemovePhoto(arg1, arg2) {
+  return window['go']['main']['App']['RemovePhoto'](arg1, arg2);
+}
+
 export function Render(arg1) {
   return window['go']['main']['App']['Render'](arg1);
 }
@@ -96,6 +104,10 @@ export function RunDoctor() {
 
 export function SaveSettings(arg1) {
   return window['go']['main']['App']['SaveSettings'](arg1);
+}
+
+export function SetMusic(arg1, arg2) {
+  return window['go']['main']['App']['SetMusic'](arg1, arg2);
 }
 
 export function StartupError() {

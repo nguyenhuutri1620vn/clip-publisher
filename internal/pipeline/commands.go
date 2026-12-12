@@ -30,9 +30,44 @@ func ValidateCmd(s config.Settings, script string) runner.Cmd {
 	return hs(s, "validate", "--script", script)
 }
 
-// PreviewCmd draws the slide PNGs (no voice, no FFmpeg) into <dir of outMP4>/slides.
+// PreviewCmd draws the preview images (no voice, no FFmpeg) next to outMP4: one PNG per slide in
+// <dir>/slides/NN.png for a 2.0–2.5 script, or one contact sheet per animated shot in
+// <dir>/shots/<shot id>.png for a 2.6 script (no slide PNGs then).
 func PreviewCmd(s config.Settings, script, outMP4 string) runner.Cmd {
 	return hs(s, "render", "--script", script, "--out", outMP4, "--preview")
+}
+
+// ShotCheckCmd is PreviewCmd with its temporary files under tmpDir. `validate` does not check an
+// animated (2.6) script's timeline: moving characters reaching another head, a title or the seal
+// are only found by render, before it draws anything. The app runs this preview for that check and
+// stops it once the preview's work folder appears in tmpDir (ShotCheckStarted): the check passed
+// and only the slow drawing is left.
+func ShotCheckCmd(s config.Settings, script, outMP4, tmpDir string) runner.Cmd {
+	c := PreviewCmd(s, script, outMP4)
+	c.Env = append(c.Env, "TMPDIR="+tmpDir)
+	return c
+}
+
+// ShotCheckStarted reports whether name is the work folder render --preview makes after its
+// timeline check passed (history_shorts TEMP_PREFIX + "preview-").
+func ShotCheckStarted(name string) bool {
+	return strings.HasPrefix(name, "history-shorts-preview-")
+}
+
+// ShotErrors keeps the timeline errors of a preview's output that do not depend on slide timing:
+// the moving-character rules (FR-48). Without recorded voices the app's preview uses estimated
+// durations, so camera-overlap errors there would be false alarms; they are left to render.
+func ShotErrors(output string) []string {
+	errs, _ := ParseValidate(output)
+	var out []string
+	for _, e := range errs {
+		if strings.Contains(e, `character actor "`) &&
+			(strings.Contains(e, "reaches the head of") || strings.Contains(e, "overlaps the") ||
+				strings.Contains(e, "stands in")) {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // RenderCmd runs the one-command pipeline tools/make_video.py (voice + video).

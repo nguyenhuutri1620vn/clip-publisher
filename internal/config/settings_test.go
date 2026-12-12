@@ -21,6 +21,7 @@ func TestDefaults(t *testing.T) {
 		VideoPython:  "/Users/x/Documents/Code/make-video-free/.venv/bin/python",
 		VoiceBin:     "/Users/x/Documents/Code/make-voice-free/.venv/bin/make-voice-free",
 		ClaudeBin:    "/opt/n/bin/claude",
+		ClaudeModel:  "haiku",
 		Workspace:    "/Users/x/ClipPublisher",
 		DefaultVoice: "narrator_mid",
 		DefaultMusic: "",
@@ -57,6 +58,17 @@ func TestLoadOverlay(t *testing.T) {
 	again, _ := Load(st, def)
 	if again != got {
 		t.Fatalf("round trip %+v", again)
+	}
+}
+
+func TestClaudeModelArgs(t *testing.T) {
+	if got := ClaudeModelArgs(Settings{ClaudeModel: "haiku"}); len(got) != 2 || got[0] != "--model" || got[1] != "haiku" {
+		t.Fatalf("haiku: %v", got)
+	}
+	for _, m := range []string{"", ClaudeModelCLI} {
+		if got := ClaudeModelArgs(Settings{ClaudeModel: m}); len(got) != 0 {
+			t.Fatalf("%q: %v", m, got)
+		}
 	}
 }
 

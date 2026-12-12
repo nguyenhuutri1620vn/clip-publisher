@@ -31,6 +31,9 @@ type Ref struct {
 	File    string `json:"file"`
 	Credit  string `json:"credit"`
 	PageURL string `json:"pageUrl"`
+	// Prev is the slide's drawn scene before a photo replaced it (scriptmodel.WithSlidePhoto),
+	// kept from the first pick so "Bỏ ảnh" returns to it.
+	Prev json.RawMessage `json:"prev,omitempty"`
 }
 
 // Download fetches cand.FullURL into dir/photos/<sha256>.<ext>. It refuses files above 10 MB and
@@ -122,6 +125,33 @@ func AddRef(dir, slideID string, ref Ref) error {
 		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(indexPath(dir)), 0o755); err != nil {
+		return err
+	}
+	return workspace.WriteFileAtomic(indexPath(dir), b)
+}
+
+// FirstPrev is the first recorded Prev of slideID's photos, nil when none.
+func FirstPrev(refs []Ref) json.RawMessage {
+	for _, r := range refs {
+		if len(r.Prev) > 0 {
+			return r.Prev
+		}
+	}
+	return nil
+}
+
+// RemoveRefs forgets the photos chosen for slideID (the files stay on disk).
+func RemoveRefs(dir, slideID string) error {
+	m, err := Index(dir)
+	if err != nil {
+		return err
+	}
+	if _, ok := m[slideID]; !ok {
+		return nil
+	}
+	delete(m, slideID)
+	b, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
 		return err
 	}
 	return workspace.WriteFileAtomic(indexPath(dir), b)

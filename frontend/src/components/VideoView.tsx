@@ -17,6 +17,7 @@ export default function VideoView({id, onGone, onDelete}: {id: number; onGone: (
   const [err, setErr] = useState('');
   const [menu, setMenu] = useState(false);
   const [currentSlide, setCurrentSlide] = useState<string | null>(null);
+  const [tracks, setTracks] = useState<string[]>([]);
   const seekRef = useRef<(sec: number) => void>(() => {});
 
   const load = useCallback(() => {
@@ -26,6 +27,10 @@ export default function VideoView({id, onGone, onDelete}: {id: number; onGone: (
       if (v.logTail?.length) setLog(v.logTail);
     }).catch(e => setErr(errText(e)));
   }, [id]);
+
+  useEffect(() => {
+    api.ListMusic().then(m => setTracks(m ?? [])).catch(() => setTracks([]));
+  }, []);
 
   useEffect(() => {
     load();
@@ -53,7 +58,19 @@ export default function VideoView({id, onGone, onDelete}: {id: number; onGone: (
             <StatusBadge status={v.status} queuePos={v.queuePos}/>
             {d.currentVersion > 0 && <span>Script v{d.currentVersion}</span>}
             {d.voice && <span>Giọng {d.voice}</span>}
-            <span>{d.music ? `Nhạc ${d.music}` : 'Không nhạc'}</span>
+            {v.editable ? (
+              <label title="Nhạc nền dùng cho lần render tiếp theo; các bản render cũ giữ nguyên">
+                Nhạc{' '}
+                <select value={d.music} disabled={busy}
+                        onChange={e => act(api.SetMusic(id, e.target.value))}>
+                  <option value="">Không nhạc</option>
+                  {d.music && !tracks.includes(d.music) && <option value={d.music}>{d.music}</option>}
+                  {tracks.map(m => <option key={m} value={m}>{m}</option>)}
+                </select>
+              </label>
+            ) : (
+              <span>{d.music ? `Nhạc ${d.music}` : 'Không nhạc'}</span>
+            )}
             {!v.editable && <span className="tag">Chỉ xem</span>}
             {v.cleaned && <span className="tag">Đã dọn</span>}
           </div>
