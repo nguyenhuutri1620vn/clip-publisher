@@ -52,12 +52,30 @@ func (a *App) mediaMiddleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		// Preview of a listed voice sample or music track (the "Nghe thử" buttons).
+		if name, ok := strings.CutPrefix(r.URL.Path, "/media/voice/"); ok {
+			a.servePreview(w, r, name, config.VoiceSample)
+			return
+		}
+		if name, ok := strings.CutPrefix(r.URL.Path, "/media/music/"); ok {
+			a.servePreview(w, r, name, config.MusicFile)
+			return
+		}
 		if a.svc == nil {
 			http.NotFound(w, r)
 			return
 		}
 		media.Handler(a.svc).ServeHTTP(w, r)
 	})
+}
+
+func (a *App) servePreview(w http.ResponseWriter, r *http.Request, name string, resolve func(config.Settings, string) (string, error)) {
+	file, err := resolve(a.getSettings(), name)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	media.ServeFile(w, r, file)
 }
 
 func (a *App) startup(ctx context.Context) {
