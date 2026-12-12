@@ -223,6 +223,7 @@ func (s *Service) renderJob(ctx context.Context, videoID int64, title string, r 
 		_ = s.d.Store.FinishRender(r.ID, "DONE", "", secs)
 		_ = s.d.Store.SetJobState(job.ID, "DONE", "")
 		_ = s.d.Store.SetStatus(videoID, store.StatusReady, "")
+		_ = s.d.Store.SetCleaned(videoID, time.Time{}) // it has a playable video again
 		s.d.Notify("Video đã render xong", title)
 	}
 }

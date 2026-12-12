@@ -32,19 +32,20 @@ type Video struct {
 	Hidden         bool
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+	CleanedAt      time.Time // zero = heavy files not cleaned up (or rendered again since)
 }
 
 const videoCols = `id, slug, title, origin, source_path, status, status_detail, voice_profile, music,
-	current_version, editable, hidden, created_at, updated_at`
+	current_version, editable, hidden, created_at, updated_at, cleaned_at`
 
 type scanner interface{ Scan(...any) error }
 
 func scanVideo(r scanner) (Video, error) {
 	var v Video
-	var created, updated string
+	var created, updated, cleaned string
 	err := r.Scan(&v.ID, &v.Slug, &v.Title, &v.Origin, &v.SourcePath, &v.Status, &v.StatusDetail,
-		&v.VoiceProfile, &v.Music, &v.CurrentVersion, &v.Editable, &v.Hidden, &created, &updated)
-	v.CreatedAt, v.UpdatedAt = parseTime(created), parseTime(updated)
+		&v.VoiceProfile, &v.Music, &v.CurrentVersion, &v.Editable, &v.Hidden, &created, &updated, &cleaned)
+	v.CreatedAt, v.UpdatedAt, v.CleanedAt = parseTime(created), parseTime(updated), parseTime(cleaned)
 	return v, err
 }
 
@@ -111,6 +112,17 @@ func (s *Store) UpdateVideo(v Video) error {
 func (s *Store) SetStatus(id int64, st Status, detail string) error {
 	_, err := s.db.Exec(`UPDATE videos SET status=?, status_detail=?, updated_at=? WHERE id=?`,
 		st, detail, fmtTime(now()), id)
+	return err
+}
+
+// SetCleaned records when the video's heavy files were cleaned up; the zero time clears it.
+// It leaves updated_at alone so cleaning does not reorder the library.
+func (s *Store) SetCleaned(id int64, t time.Time) error {
+	val := ""
+	if !t.IsZero() {
+		val = fmtTime(t)
+	}
+	_, err := s.db.Exec(`UPDATE videos SET cleaned_at=? WHERE id=?`, val, id)
 	return err
 }
 

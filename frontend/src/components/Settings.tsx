@@ -1,5 +1,6 @@
 import {useEffect, useState} from 'react';
-import {api, Check, errText, Settings as S} from '../api';
+import {api, Check, errText, fmtBytes, Settings as S} from '../api';
+import {service} from '../../wailsjs/go/models';
 import {config} from '../../wailsjs/go/models';
 
 const fields: {key: keyof S; label: string; hint?: string; readOnly?: boolean}[] = [
@@ -19,6 +20,9 @@ export default function Settings() {
   const [checking, setChecking] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [plan, setPlan] = useState<service.CleanupResult | null>(null);
+  const [cleanMsg, setCleanMsg] = useState('');
+  const [cleaning, setCleaning] = useState(false);
 
   const loadLists = () => {
     api.ListVoices().then(v => setVoices(v ?? [])).catch(() => setVoices([]));
@@ -28,7 +32,23 @@ export default function Settings() {
 
   if (!s) return <div className="page dim">Đang tải…</div>;
 
-  const set = (k: keyof S, v: string) => { setS(config.Settings.createFrom({...s, [k]: v})); setMsg(''); };
+  const set = (k: keyof S, v: string | number | boolean) => { setS(config.Settings.createFrom({...s, [k]: v})); setMsg(''); };
+  const days = s.cleanup_days;
+  const previewCleanup = () => {
+    setCleanMsg('');
+    api.CleanupPreview(days).then(setPlan).catch(e => { setPlan(null); setCleanMsg(errText(e)); });
+  };
+  const runCleanup = () => {
+    setCleaning(true);
+    api.Cleanup(days)
+      .then(r => {
+        setPlan(null);
+        const errs = r.errors?.length ? ` · ${r.errors.length} lỗi: ${r.errors.join('; ')}` : '';
+        setCleanMsg(`Đã dọn ${r.videos} video, giải phóng ${fmtBytes(r.bytes)}${errs}`);
+      })
+      .catch(e => setCleanMsg(errText(e)))
+      .finally(() => setCleaning(false));
+  };
   const save = () => api.SaveSettings(s)
     .then(() => { setMsg('Đã lưu'); setErr(''); loadLists(); })
     .catch(e => setErr(errText(e)));
@@ -80,6 +100,41 @@ export default function Settings() {
               {music.map(m => <option key={m} value={m}>{m}</option>)}
             </select>
           </label>
+        </div>
+
+        <div className="group">
+          <div className="group-row"><strong>Dọn dẹp dung lượng</strong></div>
+          <label className="group-row">
+            <span>Dọn video không đụng tới quá</span>
+            <span>
+              <input type="number" min={1} value={days} style={{width: 70}}
+                     onChange={e => { set('cleanup_days', Math.max(1, Number(e.target.value) || 1)); setPlan(null); }}/> ngày
+            </span>
+          </label>
+          <label className="group-row">
+            <span>Tự dọn khi mở app</span>
+            <span><input type="checkbox" checked={s.cleanup_auto} onChange={e => set('cleanup_auto', e.target.checked)}/></span>
+            <span className="hint small dim">
+              Xoá hẳn mp4, slide, preview và giọng đọc (.wav). Kịch bản, ghi chú, chat được giữ; bấm Render để tạo lại video.
+            </span>
+          </label>
+          <div className="group-row">
+            <span/>
+            <span>
+              {!plan && <button onClick={previewCleanup}>Xem trước</button>}
+              {plan && plan.videos === 0 && (
+                <span className="dim small">Không có video nào cũ hơn {days} ngày cần dọn. <button onClick={() => setPlan(null)}>OK</button></span>
+              )}
+              {plan && plan.videos > 0 && (
+                <span className="small">
+                  {plan.videos} video · {fmtBytes(plan.bytes)} sẽ được giải phóng. Không hoàn tác được.{' '}
+                  <button className="danger" onClick={runCleanup} disabled={cleaning}>{cleaning ? 'Đang dọn…' : 'Dọn ngay'}</button>{' '}
+                  <button onClick={() => setPlan(null)} disabled={cleaning}>Huỷ</button>
+                </span>
+              )}
+              {cleanMsg && <span className="ok small"> {cleanMsg}</span>}
+            </span>
+          </div>
         </div>
 
         <div className="toolbar">

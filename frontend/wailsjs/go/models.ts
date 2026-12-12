@@ -10,6 +10,8 @@ export namespace config {
 	    workspace: string;
 	    default_voice: string;
 	    default_music: string;
+	    cleanup_days: number;
+	    cleanup_auto: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -26,6 +28,8 @@ export namespace config {
 	        this.workspace = source["workspace"];
 	        this.default_voice = source["default_voice"];
 	        this.default_music = source["default_music"];
+	        this.cleanup_days = source["cleanup_days"];
+	        this.cleanup_auto = source["cleanup_auto"];
 	    }
 	}
 
@@ -142,6 +146,22 @@ export namespace scriptmodel {
 
 export namespace service {
 	
+	export class CleanupResult {
+	    videos: number;
+	    bytes: number;
+	    errors: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new CleanupResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.videos = source["videos"];
+	        this.bytes = source["bytes"];
+	        this.errors = source["errors"];
+	    }
+	}
 	export class ProgressDTO {
 	    step: string;
 	    voiceDone: number;
@@ -179,6 +199,7 @@ export namespace service {
 	    error: string;
 	    seconds: number;
 	    startedAt: string;
+	    missing: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new RenderDTO(source);
@@ -194,6 +215,7 @@ export namespace service {
 	        this.error = source["error"];
 	        this.seconds = source["seconds"];
 	        this.startedAt = source["startedAt"];
+	        this.missing = source["missing"];
 	    }
 	}
 	export class ShotDTO {
@@ -318,6 +340,7 @@ export namespace service {
 	    thumbUrl: string;
 	    queuePos: number;
 	    location: string;
+	    cleaned: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new VideoSummary(source);
@@ -336,6 +359,7 @@ export namespace service {
 	        this.thumbUrl = source["thumbUrl"];
 	        this.queuePos = source["queuePos"];
 	        this.location = source["location"];
+	        this.cleaned = source["cleaned"];
 	    }
 	}
 	export class VideoDetail {

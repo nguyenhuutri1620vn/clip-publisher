@@ -36,6 +36,7 @@ type env struct {
 	events  []string
 	notifs  []string
 	trashed []string
+	set     config.Settings
 }
 
 func (e *env) eventCount(name string) int {
@@ -89,10 +90,10 @@ func setup(t *testing.T) *env {
 		VideoRepo: video, VoiceRepo: voice, VideoPython: fakes("fake_python.sh"), VoiceBin: "/bin/echo",
 		ClaudeBin: fakes("fake_claude.sh"), Workspace: ws.Root, DefaultVoice: "narrator_mid",
 	}
-	e := &env{st: st, ws: ws, dir: root}
+	e := &env{st: st, ws: ws, dir: root, set: settings}
 	t.Setenv("FAKE_CLAUDE_REPLY", reply(t, root, "ok.json", validScript, "Đã tạo script"))
 	e.svc = New(Deps{
-		Store: st, WS: ws, Settings: func() config.Settings { return settings }, Runner: runner.ExecRunner{},
+		Store: st, WS: ws, Settings: func() config.Settings { return e.set }, Runner: runner.ExecRunner{},
 		ClaudeTimeout: 10 * time.Second,
 		Emit: func(name string, _ any) {
 			e.mu.Lock()

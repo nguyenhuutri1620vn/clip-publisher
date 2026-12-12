@@ -20,7 +20,7 @@ func (s *Service) summary(v store.Video) VideoSummary {
 	out := VideoSummary{ID: v.ID, Title: v.Title, Status: string(v.Status), StatusDetail: v.StatusDetail,
 		Origin: v.Origin, Editable: v.Editable, UpdatedAt: v.UpdatedAt.Format(time.RFC3339),
 		ThumbURL: media.ThumbURL(v.ID), QueuePos: s.renderQ.Position(renderKey(v.ID)),
-		Location: s.trashTarget(v)}
+		Location: s.trashTarget(v), Cleaned: !v.CleanedAt.IsZero()}
 	if r, err := s.d.Store.LatestRender(v.ID, "render"); err == nil && r.State == "DONE" {
 		out.Duration = s.renderDuration(r.ReportPath)
 	}
@@ -61,8 +61,13 @@ func (s *Service) Detail(videoID int64) (VideoDetail, error) {
 	}
 	renders, _ := s.d.Store.ListRenders(videoID)
 	for _, r := range renders {
-		d.Renders = append(d.Renders, RenderDTO{ID: r.ID, Version: r.Version, Kind: r.Kind, State: r.State,
-			URL: media.RenderURL(r.ID), Error: r.Error, Seconds: r.Seconds, StartedAt: r.StartedAt.Local().Format("02/01 15:04")})
+		dto := RenderDTO{ID: r.ID, Version: r.Version, Kind: r.Kind, State: r.State,
+			URL: media.RenderURL(r.ID), Error: r.Error, Seconds: r.Seconds, StartedAt: r.StartedAt.Local().Format("02/01 15:04")}
+		if r.State == "DONE" {
+			_, err := os.Stat(r.MP4Path)
+			dto.Missing = err != nil
+		}
+		d.Renders = append(d.Renders, dto)
 	}
 	if v.Editable {
 		d.Chat, _ = workspace.ReadChat(dir)

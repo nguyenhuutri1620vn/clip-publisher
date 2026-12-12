@@ -51,6 +51,7 @@ type VideoSummary struct {
 	ThumbURL     string  `json:"thumbUrl"`
 	QueuePos     int     `json:"queuePos"` // -1 = not queued, 0 = running, n = waiting
 	Location     string  `json:"location"` // folder that "Xoá" moves to the Trash ("" = nothing on disk)
+	Cleaned      bool    `json:"cleaned"`  // heavy files cleaned up; render again to get the video back
 }
 
 // SlideDTO is one slide card.
@@ -99,6 +100,7 @@ type RenderDTO struct {
 	Error     string  `json:"error"`
 	Seconds   float64 `json:"seconds"`
 	StartedAt string  `json:"startedAt"`
+	Missing   bool    `json:"missing"` // finished, but its mp4 is gone (cleaned up)
 }
 
 // SourceDTO is one citation.

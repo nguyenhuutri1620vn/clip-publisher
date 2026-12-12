@@ -25,6 +25,7 @@ func TestDefaults(t *testing.T) {
 		Workspace:    "/Users/x/ClipPublisher",
 		DefaultVoice: "narrator_mid",
 		DefaultMusic: "",
+		CleanupDays:  10,
 	}
 	if got != want {
 		t.Fatalf("got %+v\nwant %+v", got, want)
@@ -118,5 +119,87 @@ func TestFindClaudeProbesUserDirs(t *testing.T) {
 	}
 	if Defaults(home, lookFail).ClaudeBin != filepath.Join(local, "claude") {
 		t.Fatal("Defaults does not use FindClaude")
+	}
+}
+
+// App-owned voices and music live in <workspace>/voices and <workspace>/music (the sibling repos
+// are read-only). Both folders are listed; on a name clash the workspace copy wins.
+func TestWorkspaceVoicesMusic(t *testing.T) {
+	root := t.TempDir()
+	s := Settings{
+		VoiceRepo: filepath.Join(root, "voice"),
+		VideoRepo: filepath.Join(root, "video"),
+		Workspace: filepath.Join(root, "ws"),
+	}
+	for _, d := range []string{
+		filepath.Join(s.VoiceRepo, "voices"), filepath.Join(s.VideoRepo, "music"),
+		filepath.Join(s.Workspace, "voices"), filepath.Join(s.Workspace, "music"),
+	} {
+		os.MkdirAll(d, 0o755)
+	}
+	write := func(dir string, names ...string) {
+		for _, n := range names {
+			os.WriteFile(filepath.Join(dir, n), nil, 0o644)
+		}
+	}
+	write(filepath.Join(s.VoiceRepo, "voices"), "narrator_mid.json", "shared.json")
+	write(filepath.Join(s.Workspace, "voices"), "nu_tram.json", "shared.json", "nu_tram.wav", "README.txt")
+	write(filepath.Join(s.VideoRepo, "music"), "old.mp3", "same.mp3")
+	write(filepath.Join(s.Workspace, "music"), "new.mp3", "same.mp3", "SOURCES.txt")
+
+	v, err := ListVoices(s)
+	if err != nil || !reflect.DeepEqual(v, []string{"narrator_mid", "nu_tram", "shared"}) {
+		t.Fatalf("voices %v %v", v, err)
+	}
+	m, err := ListMusic(s)
+	if err != nil || !reflect.DeepEqual(m, []string{"new.mp3", "old.mp3", "same.mp3"}) {
+		t.Fatalf("music %v %v", m, err)
+	}
+	if got := VoiceProfilePath(s, "nu_tram"); got != filepath.Join(s.Workspace, "voices", "nu_tram.json") {
+		t.Fatalf("workspace voice path %s", got)
+	}
+	if got := VoiceProfilePath(s, "shared"); got != filepath.Join(s.Workspace, "voices", "shared.json") {
+		t.Fatalf("clash should prefer workspace: %s", got)
+	}
+	if got := VoiceProfilePath(s, "narrator_mid"); got != filepath.Join(s.VoiceRepo, "voices", "narrator_mid.json") {
+		t.Fatalf("repo voice path %s", got)
+	}
+	if got := MusicPath(s, "new.mp3"); got != filepath.Join(s.Workspace, "music", "new.mp3") {
+		t.Fatalf("workspace music path %s", got)
+	}
+	if got := MusicPath(s, "old.mp3"); got != filepath.Join(s.VideoRepo, "music", "old.mp3") {
+		t.Fatalf("repo music path %s", got)
+	}
+}
+
+// A workspace without voices/ or music/ folders still lists the repo ones.
+func TestWorkspaceFoldersOptional(t *testing.T) {
+	root := t.TempDir()
+	s := Settings{VoiceRepo: filepath.Join(root, "voice"), Workspace: filepath.Join(root, "ws")}
+	os.MkdirAll(filepath.Join(s.VoiceRepo, "voices"), 0o755)
+	os.WriteFile(filepath.Join(s.VoiceRepo, "voices", "a.json"), nil, 0o644)
+	v, err := ListVoices(s)
+	if err != nil || !reflect.DeepEqual(v, []string{"a"}) {
+		t.Fatalf("voices %v %v", v, err)
+	}
+}
+
+func TestCleanupSettings(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	def := Defaults("/Users/x", lookOK)
+	if def.CleanupDays != 10 || def.CleanupAuto {
+		t.Fatalf("defaults: %d %v", def.CleanupDays, def.CleanupAuto)
+	}
+	st.SetSetting("settings", `{"cleanup_days":0}`)
+	if got, _ := Load(st, def); got.CleanupDays != 10 {
+		t.Fatalf("zero days kept: %d", got.CleanupDays)
+	}
+	st.SetSetting("settings", `{"cleanup_days":3,"cleanup_auto":true}`)
+	if got, _ := Load(st, def); got.CleanupDays != 3 || !got.CleanupAuto {
+		t.Fatalf("saved: %d %v", got.CleanupDays, got.CleanupAuto)
 	}
 }

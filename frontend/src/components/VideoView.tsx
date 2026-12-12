@@ -47,7 +47,7 @@ export default function VideoView({id, onGone, onDelete}: {id: number; onGone: (
   const v = d.video;
   const act = (p: Promise<unknown>) => p.then(() => setErr('')).catch(e => setErr(errText(e)));
   const busy = v.status === 'RENDERING' || v.status === 'GENERATING_SCRIPT';
-  const doneRenders = d.renders.filter(r => r.kind === 'render' && r.state === 'DONE');
+  const doneRenders = d.renders.filter(r => r.kind === 'render' && r.state === 'DONE' && !r.missing);
 
   return (
     <>
@@ -72,6 +72,7 @@ export default function VideoView({id, onGone, onDelete}: {id: number; onGone: (
               <span>{d.music ? `Nhạc ${d.music}` : 'Không nhạc'}</span>
             )}
             {!v.editable && <span className="tag">Chỉ xem</span>}
+            {v.cleaned && <span className="tag">Đã dọn</span>}
           </div>
         </div>
         <div className="actions">
@@ -101,7 +102,7 @@ export default function VideoView({id, onGone, onDelete}: {id: number; onGone: (
           {v.status === 'GENERATING_SCRIPT' && <RenderProgress kind="claude" progress={progress} log={[]}/>}
           {v.status === 'RENDERING' && <RenderProgress kind="render" progress={progress} log={log}/>}
           {v.status !== 'RENDERING' && v.status !== 'GENERATING_SCRIPT' && (
-            <Player renders={doneRenders} slides={d.slides} currentVersion={d.currentVersion} poster={v.thumbUrl}
+            <Player renders={doneRenders} slides={d.slides} currentVersion={d.currentVersion} poster={v.thumbUrl} cleaned={v.cleaned}
                     onSlide={setCurrentSlide} seekRef={seekRef}/>
           )}
           {v.status === 'FAILED' && log.length > 0 && (

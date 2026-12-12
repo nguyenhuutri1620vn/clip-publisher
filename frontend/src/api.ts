@@ -43,6 +43,13 @@ export function fmtDuration(sec: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+// fmtBytes matches service.FormatBytes: "450 MB", "2.8 GB".
+export function fmtBytes(n: number): string {
+  const mb = 1 << 20;
+  if (n >= 1000 * mb) return `${(n / (1 << 30)).toFixed(1)} GB`;
+  return `${Math.round(n / mb)} MB`;
+}
+
 export function fmtRelative(iso: string): string {
   const t = new Date(iso).getTime();
   if (!t) return '';
