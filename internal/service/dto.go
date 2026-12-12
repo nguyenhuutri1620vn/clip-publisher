@@ -76,12 +76,22 @@ type SlideDTO struct {
 	Photos       []photos.Ref        `json:"photos"`
 	Effects      scriptmodel.Effects `json:"effects"`
 	HasVoice     bool                `json:"hasVoice"` // a recorded voice exists (Xoá giọng đọc can delete it)
+	Artwork      []ArtworkDTO        `json:"artwork"`
 }
 
 // ShotDTO is one top-level shot (schema 2.6+) and its JSON.
 type ShotDTO struct {
 	ID      string `json:"id"`
 	RawJSON string `json:"rawJson"`
+}
+
+// ArtworkDTO is one of the video's own drawings shown on a slide card.
+type ArtworkDTO struct {
+	Name       string `json:"name"`
+	Title      string `json:"title"`
+	PreviewURL string `json:"previewUrl"`
+	Failed     bool   `json:"failed"`
+	Reason     string `json:"reason"`
 }
 
 // VersionDTO is one script version.

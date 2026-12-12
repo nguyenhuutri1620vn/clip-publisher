@@ -28,6 +28,10 @@ func photoServer(t *testing.T, imgMime string) (*httptest.Server, *photos.Client
 		w.Header().Set("Content-Type", imgMime)
 		w.Write(append([]byte{0xFF, 0xD8, 0xFF, 0xE0}, bytes.Repeat([]byte{7}, 32)...))
 	})
+	mux.HandleFunc("/img2.jpg", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", imgMime)
+		w.Write(append([]byte{0xFF, 0xD8, 0xFF, 0xE0}, bytes.Repeat([]byte{9}, 32)...))
+	})
 	srv := httptest.NewServer(mux)
 	base = srv.URL
 	t.Cleanup(srv.Close)

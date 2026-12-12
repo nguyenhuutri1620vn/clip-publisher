@@ -219,10 +219,13 @@ func (failClaude) Run(_ context.Context, c runner.Cmd, _ func(string)) (runner.R
 
 func TestDoctorReportsFailure(t *testing.T) {
 	checks := Doctor(context.Background(), st, failClaude{})
-	if len(checks) != 4 {
+	if len(checks) != 5 {
 		t.Fatalf("%d checks", len(checks))
 	}
 	for _, c := range checks {
+		if strings.Contains(c.Name, "artwork --dir") {
+			continue // see TestDoctorArtworkDir
+		}
 		isClaude := strings.Contains(strings.ToLower(c.Name), "claude")
 		if isClaude && (c.OK || !strings.HasPrefix(c.Detail, "Không chạy được")) {
 			t.Fatalf("claude check %+v", c)
@@ -248,5 +251,65 @@ func TestShotErrorsKeepsCharacterRules(t *testing.T) {
 	}
 	if !ShotCheckStarted("history-shorts-preview-abc123") || ShotCheckStarted("history-shorts-living-1") {
 		t.Fatal("ShotCheckStarted")
+	}
+}
+
+func TestArtworkCmds(t *testing.T) {
+	c := ArtworkCheckCmd(st, "/w/v/artwork/.tmp", "ngai")
+	want := []string{"-m", "history_shorts", "artwork", "check", "--dir", "/w/v/artwork/.tmp", "--name", "ngai"}
+	if c.Name != st.VideoPython || c.Dir != "/r/v" || !reflect.DeepEqual(c.Args, want) {
+		t.Fatalf("%+v", c)
+	}
+	p := ArtworkPreviewCmd(st, "/w/a", "ngai", "/w/a/ngai.png")
+	want = []string{"-m", "history_shorts", "artwork", "preview", "--dir", "/w/a", "--name", "ngai", "--out", "/w/a/ngai.png", "--phases", "1"}
+	if !reflect.DeepEqual(p.Args, want) || len(p.Env) == 0 {
+		t.Fatalf("%+v", p)
+	}
+}
+
+func TestParseArtworkCheck(t *testing.T) {
+	ok, errs := ParseArtworkCheck("ngai: ok\n", "ngai")
+	if !ok || len(errs) != 0 {
+		t.Fatalf("ok: %v %v", ok, errs)
+	}
+	ok, errs = ParseArtworkCheck("ERROR artwork/ngai.json › parts[0].fill.color: unknown palette key 'x'\nERROR artwork/ngai.json › parts[1].d: bad\n", "ngai")
+	if ok || len(errs) != 2 || errs[0] != "artwork/ngai.json › parts[0].fill.color: unknown palette key 'x'" {
+		t.Fatalf("errors: %v %q", ok, errs)
+	}
+	ok, errs = ParseArtworkCheck("ERROR unknown artwork 'ngai' (in /w/a)\n", "ngai")
+	if ok || len(errs) != 1 || !strings.HasPrefix(errs[0], "unknown artwork") {
+		t.Fatalf("unknown: %v %q", ok, errs)
+	}
+	if ok, _ := ParseArtworkCheck("other: ok\n", "ngai"); ok {
+		t.Fatal("ok for another name")
+	}
+}
+
+type helpRunner struct{ help string }
+
+func (h helpRunner) Run(_ context.Context, c runner.Cmd, _ func(string)) (runner.Result, error) {
+	if len(c.Args) >= 4 && c.Args[2] == "artwork" {
+		return runner.Result{Output: h.help}, nil
+	}
+	return runner.Result{Output: "ok 1.0\n"}, nil
+}
+
+func TestDoctorArtworkDir(t *testing.T) {
+	find := func(cs []Check) Check {
+		for _, c := range cs {
+			if strings.Contains(c.Name, "artwork --dir") {
+				return c
+			}
+		}
+		t.Fatal("no artwork check")
+		return Check{}
+	}
+	good := find(Doctor(context.Background(), st, helpRunner{"usage: check [--name NAME] [--dir DIR]\n"}))
+	if !good.OK {
+		t.Fatalf("%+v", good)
+	}
+	bad := find(Doctor(context.Background(), st, helpRunner{"usage: check [--name NAME]\n"}))
+	if bad.OK || bad.Detail != "make-video-free chưa hỗ trợ hình riêng cho từng video (cần gộp M14 vào develop)" {
+		t.Fatalf("%+v", bad)
 	}
 }

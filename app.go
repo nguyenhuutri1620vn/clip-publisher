@@ -225,6 +225,11 @@ func (a *App) PickPhoto(id int64, slideID string, cand photos.Candidate) error {
 	return a.call(func() error { return a.svc.PickPhoto(id, slideID, cand) })
 }
 
+// RedrawArtwork has Claude draw one of the video's own artworks again, with optional feedback.
+func (a *App) RedrawArtwork(id int64, name, feedback string) error {
+	return a.call(func() error { return a.svc.RedrawArtwork(id, name, feedback) })
+}
+
 // RemovePhoto takes the photo out of a slide's scene and restores the drawn scene.
 func (a *App) RemovePhoto(id int64, slideID string) error {
 	return a.call(func() error { return a.svc.RemovePhoto(id, slideID) })
@@ -258,6 +263,25 @@ func (a *App) EditSlideEffects(id int64, slideID string, e scriptmodel.Effects) 
 // FixSlide applies the one-click fix a warning offers.
 func (a *App) FixSlide(id int64, slideID, fix string) error {
 	return a.call(func() error { return a.svc.FixSlide(id, slideID, fix) })
+}
+
+// ChooseOwnImage asks for a PNG/JPEG file and places it on a slide as a photo (credit required)
+// or an illustration. A cancelled dialog does nothing.
+func (a *App) ChooseOwnImage(id int64, slideID, kind, credit string) error {
+	if kind == "photo" && strings.TrimSpace(credit) == "" {
+		return errors.New("Ảnh thật cần ghi nguồn")
+	}
+	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Title:   "Chọn ảnh cho cảnh",
+		Filters: []runtime.FileFilter{{DisplayName: "Ảnh (PNG, JPEG)", Pattern: "*.png;*.jpg;*.jpeg"}},
+	})
+	if err != nil {
+		return err
+	}
+	if path == "" {
+		return nil
+	}
+	return a.call(func() error { return a.svc.UseOwnImage(id, slideID, path, kind, credit) })
 }
 
 func (a *App) Preview(id int64) error { return a.call(func() error { return a.svc.Preview(id) }) }

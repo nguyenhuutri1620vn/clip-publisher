@@ -179,6 +179,17 @@ function SlideCard({index, s, videoId, busy, warnings, current, onSeek, act}: Ca
       .finally(() => setPhotoBusy(false));
   };
 
+  const [ownKind, setOwnKind] = useState<'photo' | 'illustration'>('photo');
+  const [ownCredit, setOwnCredit] = useState('');
+  const useOwn = () => {
+    if (ownKind === 'photo' && !ownCredit.trim()) { setPhotoErr('Ảnh thật cần ghi nguồn'); return; }
+    if (ownKind === 'illustration' && s.claim) { setPhotoErr('Cảnh có dữ kiện lịch sử không dùng được tranh minh hoạ'); return; }
+    setPhotoBusy(true); setPhotoErr('');
+    api.ChooseOwnImage(videoId, s.id, ownKind, ownCredit.trim())
+      .then(() => setOwnCredit(''))
+      .catch(e => setPhotoErr(errText(e)))
+      .finally(() => setPhotoBusy(false));
+  };
   const removePhoto = () => {
     setPhotoBusy(true); setPhotoErr('');
     api.RemovePhoto(videoId, s.id)
@@ -252,6 +263,16 @@ function SlideCard({index, s, videoId, busy, warnings, current, onSeek, act}: Ca
                 Gợi ý: {(s.photoQueries ?? []).map(q => <button key={q} className="link" onClick={() => setPhotoQ(q)}>{q}</button>)}
               </div>
             )}
+            <div className="own-image">
+              <span className="small">Dùng ảnh của tôi:</span>
+              <select value={ownKind} onChange={e => setOwnKind(e.target.value as 'photo' | 'illustration')} aria-label="Loại ảnh">
+                <option value="photo">Ảnh thật</option>
+                <option value="illustration" disabled={s.claim}>Tranh minh hoạ</option>
+              </select>
+              <input type="text" value={ownCredit} maxLength={80} onChange={e => setOwnCredit(e.target.value)}
+                     placeholder={ownKind === 'photo' ? 'Nguồn ảnh (bắt buộc)' : 'Nguồn (không bắt buộc)'} aria-label="Nguồn ảnh"/>
+              <button disabled={photoBusy || busy} onClick={useOwn}>Chọn tệp…</button>
+            </div>
             {photoErr && <div className="banner error">{photoErr}</div>}
             {cands && cands.length === 0 && (
               <div className="dim small">Không tìm thấy ảnh cho “{photoQ}”. Thử từ khóa khác.</div>
@@ -281,6 +302,7 @@ function SlideCard({index, s, videoId, busy, warnings, current, onSeek, act}: Ca
         )}
         {!s.photoUrl && (s.photos ?? []).map(p => <div key={p.sha256} className="slide-credit small dim">{p.credit}</div>)}
         {!photoOpen && photoErr && <div className="banner error">{photoErr}</div>}
+        {(s.artwork ?? []).length > 0 && <ArtworkStrip items={s.artwork} videoId={videoId} busy={busy}/>}
         <div className="slide-meta">
           {s.sceneSummary && <span>Hình: {s.sceneSummary}</span>}
           {s.timeHint && <span>Kịch bản: {s.timeHint}</span>}
@@ -312,6 +334,44 @@ function SlideCard({index, s, videoId, busy, warnings, current, onSeek, act}: Ca
         <img className="slide-sheet-full" src={s.previewUrl} alt={`Các khung hình của cảnh quay ${s.previewShot}`}
              onClick={() => setSheetOpen(false)}/>
       )}
+    </div>
+  );
+}
+
+function ArtworkStrip({items, videoId, busy}: {items: SlideDTO['artwork']; videoId: number; busy: boolean}) {
+  const [open, setOpen] = useState('');
+  const [note, setNote] = useState('');
+  const [sending, setSending] = useState(false);
+  const [err, setErr] = useState('');
+  const redraw = (name: string) => {
+    setSending(true); setErr('');
+    // Success emits video:changed; the drawing runs in the background (status "Đang vẽ hình").
+    api.RedrawArtwork(videoId, name, note.trim())
+      .then(() => { setOpen(''); setNote(''); })
+      .catch(e => setErr(errText(e)))
+      .finally(() => setSending(false));
+  };
+  return (
+    <div className="art-strip">
+      {items.map(a => a.failed ? (
+        <div key={'f-' + a.name} className="art-failed small dim">Không vẽ được “{a.title}”: {a.reason}</div>
+      ) : (
+        <figure key={a.name} className="art-item">
+          {a.previewUrl ? <img src={a.previewUrl} alt={a.title}/> : <div className="art-noimg small dim">Chưa có ảnh xem trước</div>}
+          <figcaption className="small">{a.title}</figcaption>
+          {open === a.name ? (
+            <div className="art-redraw">
+              <input type="text" value={note} placeholder="Góp ý (không bắt buộc)" aria-label="Góp ý cho Claude"
+                     onChange={e => setNote(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') redraw(a.name); }}/>
+              <button className="primary" disabled={sending || busy} onClick={() => redraw(a.name)}>Vẽ</button>
+              <button onClick={() => setOpen('')}>Huỷ</button>
+            </div>
+          ) : (
+            <button className="link" disabled={busy} onClick={() => { setOpen(a.name); setNote(''); setErr(''); }}>Vẽ lại</button>
+          )}
+        </figure>
+      ))}
+      {err && <div className="banner error">{err}</div>}
     </div>
   );
 }

@@ -47,7 +47,26 @@ func Doctor(ctx context.Context, s config.Settings, r runner.Runner) []Check {
 		}
 		out = append(out, c)
 	}
-	return out
+	return append(out, artworkDirCheck(ctx, s, r))
+}
+
+const artworkDirName = "Vẽ hình mới (artwork --dir)"
+
+// artworkDirCheck tells whether make-video-free knows per-video artwork folders (M14).
+func artworkDirCheck(ctx context.Context, s config.Settings, r runner.Runner) Check {
+	cmd := hs(s, "artwork", "check", "--help")
+	cmd.Timeout = 10 * time.Second
+	res, err := r.Run(ctx, cmd, nil)
+	c := Check{Name: artworkDirName}
+	switch {
+	case err != nil:
+		c.Detail = fmt.Sprintf("Không chạy được: %v", err)
+	case res.ExitCode != 0 || !strings.Contains(res.Output, "--dir"):
+		c.Detail = "make-video-free chưa hỗ trợ hình riêng cho từng video (cần gộp M14 vào develop)"
+	default:
+		c.OK, c.Detail = true, "Có hỗ trợ thư mục hình riêng của video"
+	}
+	return c
 }
 
 func firstLine(s string) string {
@@ -57,4 +76,10 @@ func firstLine(s string) string {
 		}
 	}
 	return ""
+}
+
+// ArtworkDirSupported reports whether make-video-free can check and render a video's own
+// artwork folder (M14). Without it the app must not ask Claude for new drawings.
+func ArtworkDirSupported(ctx context.Context, s config.Settings, r runner.Runner) bool {
+	return artworkDirCheck(ctx, s, r).OK
 }

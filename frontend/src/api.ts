@@ -69,6 +69,7 @@ export function fmtRelative(iso: string): string {
 export const statusLabel: Record<string, string> = {
   DRAFT: 'Nháp',
   GENERATING_SCRIPT: 'Claude đang viết…',
+  DRAWING_ARTWORK: 'Đang vẽ hình',
   SCRIPT_REVIEW: 'Chờ duyệt script',
   RENDERING: 'Đang render',
   READY: 'Sẵn sàng',

@@ -10,6 +10,8 @@ export function Cancel(arg1:number):Promise<void>;
 
 export function Chat(arg1:number,arg2:string):Promise<void>;
 
+export function ChooseOwnImage(arg1:number,arg2:string,arg3:string,arg4:string):Promise<void>;
+
 export function Cleanup(arg1:number):Promise<service.CleanupResult>;
 
 export function CleanupPreview(arg1:number):Promise<service.CleanupResult>;
@@ -53,6 +55,8 @@ export function OpenFolder(arg1:number):Promise<void>;
 export function PickPhoto(arg1:number,arg2:string,arg3:photos.Candidate):Promise<void>;
 
 export function Preview(arg1:number):Promise<void>;
+
+export function RedrawArtwork(arg1:number,arg2:string,arg3:string):Promise<void>;
 
 export function RemovePhoto(arg1:number,arg2:string):Promise<void>;
 

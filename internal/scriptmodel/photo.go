@@ -40,6 +40,12 @@ func (s *Script) CanHoldPhoto(id string) error {
 // prev holds the slide's previous scene, living, motion, particles and transition (absent keys
 // are left out), for WithSlidePhotoRemoved.
 func (s *Script) WithSlidePhoto(id, file, credit string) (out []byte, prev json.RawMessage, err error) {
+	return s.WithSlideImage(id, file, "photo", "frame", credit)
+}
+
+// WithSlideImage is WithSlidePhoto for any image layer: kind is "photo" or "illustration", fit is
+// how make-video-free places it ("frame", "cover", ...). Empty kind, fit or credit are left out.
+func (s *Script) WithSlideImage(id, file, kind, fit, credit string) (out []byte, prev json.RawMessage, err error) {
 	if err := s.CanHoldPhoto(id); err != nil {
 		return nil, nil, err
 	}
@@ -74,7 +80,10 @@ func (s *Script) WithSlidePhoto(id, file, credit string) (out []byte, prev json.
 		}
 	}
 	imgObj := &object{vals: map[string]json.RawMessage{}}
-	for _, kv := range [][2]string{{"type", "image"}, {"file", file}, {"kind", "photo"}, {"fit", "frame"}, {"credit", credit}} {
+	for _, kv := range [][2]string{{"type", "image"}, {"file", file}, {"kind", kind}, {"fit", fit}, {"credit", credit}} {
+		if kv[1] == "" {
+			continue
+		}
 		if err := imgObj.set(kv[0], kv[1]); err != nil {
 			return nil, nil, err
 		}

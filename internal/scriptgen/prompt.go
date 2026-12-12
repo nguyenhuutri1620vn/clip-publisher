@@ -2,6 +2,7 @@ package scriptgen
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 
 	"clip-publisher/internal/scriptmodel"
@@ -17,6 +18,10 @@ type Request struct {
 	Chat        []workspace.ChatMessage
 	Instruction string
 	Errors      []string
+
+	Catalog      string // theme artwork, one "name — title — description" per line
+	ArtworkLimit int    // most new drawings Claude may ask for
+	Drawn        string // artwork already drawn for this video (edits), one per line
 }
 
 const maxChat = 10
@@ -26,7 +31,7 @@ short videos in a lacquer-painting style. The owner writes scenes in Vietnamese 
   CẢNH n / Thời gian / Hình ảnh / Chữ trên hình / Lời đọc
 
 Reply with ONE JSON object and nothing else (no prose, no code fences):
-{"script": <the complete script.json>, "notes": {"slides": {"<slide id>": {"note": "...", "time_hint": "..."}}}, "summary": "<one short Vietnamese sentence describing what you did or changed>"}
+{"script": <the complete script.json>, "notes": {"slides": {"<slide id>": {"note": "...", "time_hint": "..."}}}, "summary": "<one short Vietnamese sentence describing what you did or changed>", "new_artwork": [<drawings to make, see below; [] when none>]}
 
 Rules:
 - "schema_version": "2.6". Follow the CONTRACT exactly; use only layer types, templates, roles and fields it defines.
@@ -51,6 +56,7 @@ Rules:
   - Every slide must still SHOW what its narration names. Connecting action between slides is fine, but never invent
     history: movement only stages what the narration says. Arrows and weapons never point or fly at people.
     Keep human figures few (a handful per shot), and move only the ones the story needs.
+- Artwork: when an ARTWORK CATALOG is given, follow its rules for {"type": "artwork"} layers and "new_artwork"; otherwise "new_artwork" is [].
 - "Thời gian" goes ONLY into notes.slides.<id>.time_hint (verbatim, e.g. "0:04 – 0:12"); never into the script. Slide length comes from the voice.
 - Each slide "id" is a Vietnamese slug without diacritics matching ^[a-z0-9][a-z0-9_-]{0,31}$, unique.
 - Never write narration words in ALL CAPITALS (the voice engine reads "TRĨ" as English); capitals are fine in "title"/"tag".
@@ -63,6 +69,28 @@ Rules:
   use the closest layers and say so in notes.slides.<id>.note, including the words "cần ảnh thật" when a real photo is wanted.
 - When a slide needs a real photo, also give notes.slides.<id>.photo_queries: 1–3 short English search terms for Wikimedia Commons that match the narration.
 - Write notes and summary in Vietnamese.`
+
+// newArtworkRules asks Claude to declare drawings the catalog lacks (%d = the most per video).
+const newArtworkRules = `Use a catalog item ({"type": "artwork", "name": ...}) when it truly fits. When "Hình ảnh" names a specific
+object, building or incident the catalog lacks, do NOT pick the nearest thing: declare a new drawing in "new_artwork" and use its
+"name" in an "artwork" layer right away. Each entry: {"name": "<new name, ^[a-z0-9_]{1,40}$, not a catalog name>",
+"title": "<Vietnamese>", "brief": "<English: what to draw, shapes, materials, pose; no text, no faces>", "plane": "far|mid|near",
+"size": "<e.g. about 300 wide, 340 tall>", "motion": "<none, or flicker/wave/sway/rise/pulse and on which part>",
+"slides": ["<slide ids using it>"], "fallback": "<a catalog name used if drawing fails, or null to drop the layer>"}.
+Generic things (torches, clouds, flags, banners) reuse the catalog or layers. People are never artwork: use characters.
+"new_artwork": at most %d new drawings for this video.`
+
+// catalogOnlyRules is used when no new drawings may be made (limit 0, or make-video-free cannot
+// load a script's own artwork yet).
+const catalogOnlyRules = `Use a catalog item ({"type": "artwork", "name": ...}) when it truly fits; otherwise use the closest layers
+and say what is missing in the slide note. People are never artwork: use characters. "new_artwork" must be [].`
+
+func artworkRules(limit int) string {
+	if limit <= 0 {
+		return catalogOnlyRules
+	}
+	return fmt.Sprintf(newArtworkRules, limit)
+}
 
 const editRules = `You are editing CURRENT SCRIPT. Apply the INSTRUCTION; keep every slide the instruction does not concern
 byte-identical (same id, same fields). Keep existing notes for unchanged slides. Return the complete script.`
@@ -84,6 +112,12 @@ func BuildPrompt(contract string, examples []string, r Request) string {
 		b.WriteString("\n\n" + fixRules)
 	}
 	w("CONTRACT", contract)
+	if r.Catalog != "" {
+		w("ARTWORK CATALOG", artworkRules(r.ArtworkLimit)+"\n\n"+r.Catalog)
+	}
+	if r.Drawn != "" {
+		w("ARTWORK ALREADY DRAWN FOR THIS VIDEO (usable by name, never declare again)", r.Drawn)
+	}
 	for _, ex := range examples {
 		w("EXAMPLE script.json", ex)
 	}

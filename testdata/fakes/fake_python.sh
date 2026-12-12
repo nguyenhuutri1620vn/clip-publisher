@@ -1,18 +1,23 @@
 #!/bin/sh
 # Fake "python" for service tests. Routes:
 #   -m history_shorts validate --script S      → prints $FAKE_VALIDATE_OUT ({script} → base name of S),
-#        exits $FAKE_VALIDATE_EXIT
+#        exits $FAKE_VALIDATE_EXIT (FAKE_VALIDATE_FAIL_ONCE=<file>: fails once, while <file> does not exist)
 #   -m history_shorts render ... --out O --preview → writes <dir O>/slides/01.png and 02.png, or,
 #        when $FAKE_PREVIEW_SHOTS lists shot ids (2.6 scripts), <dir O>/shots/<id>.png for each
 #        $FAKE_SHOTCHECK_OUT is printed first ({script} as above) and then it exits 1, like render
 #        stopping on timeline errors; $FAKE_SHOTCHECK_HANG=1 makes the preview's work folder in
 #        $TMPDIR and then hangs, like a preview whose checks passed and that is still drawing
 #   -c <code>                                  → prints a small effect catalog (pipeline.CatalogCmd)
+#   -m history_shorts artwork check --help   → prints usage with --dir (without it when
+#        $FAKE_NO_ARTWORK_DIR is set)
+#   -m history_shorts artwork check --dir D --name N → "N: ok", or ERROR lines when D/N.json is
+#        missing or contains "BAD"
+#   -m history_shorts artwork preview --dir D --name N --out O → writes a 1-byte O
 #   tools/make_video.py --script S --work W --out O ... → prints make_video-like "$ " lines,
 #        writes O and O's report; $FAKE_MV_SLEEP sleeps before the render step; exits $FAKE_MV_EXIT
-out=""; work=""; music=""; preview=0
+out=""; work=""; music=""; preview=0; dir=""; name=""
 for a in "$@"; do
-  case "$prev" in --out) out="$a";; --work) work="$a";; --music) music="$a";; esac
+  case "$prev" in --out) out="$a";; --work) work="$a";; --music) music="$a";; --dir) dir="$a";; --name) name="$a";; esac
   [ "$a" = "--preview" ] && preview=1
   prev="$a"
 done
@@ -21,6 +26,11 @@ if [ "$1" = "-c" ]; then
   exit 0
 fi
 if [ "$1" = "-m" ] && [ "$3" = "validate" ]; then
+  # FAKE_VALIDATE_FAIL_ONCE=<file>: the first validate (while <file> is missing) fails.
+  if [ -n "$FAKE_VALIDATE_FAIL_ONCE" ] && [ ! -f "$FAKE_VALIDATE_FAIL_ONCE" ]; then
+    touch "$FAKE_VALIDATE_FAIL_ONCE"
+    echo "ERROR script.json › slides[0].title: too long"; exit 3
+  fi
   [ -n "$FAKE_VALIDATE_OUT" ] && printf '%s\n' "$FAKE_VALIDATE_OUT" | sed "s|{script}|$(basename "$5")|g"
   echo "0 errors, 0 warnings"
   exit ${FAKE_VALIDATE_EXIT:-0}
@@ -45,6 +55,19 @@ if [ "$1" = "-m" ] && [ "$3" = "render" ] && [ $preview = 1 ]; then
   fi
   echo "Slides: 2"
   exit 0
+fi
+if [ "$1" = "-m" ] && [ "$3" = "artwork" ]; then
+  if [ "$5" = "--help" ]; then
+    # FAKE_NO_ARTWORK_DIR=1: a make-video-free without per-video artwork (before M14)
+    if [ -n "$FAKE_NO_ARTWORK_DIR" ]; then echo "usage: history-shorts artwork check [--name NAME] [--theme THEME]"; exit 0; fi
+    echo "usage: history-shorts artwork check [--name NAME] [--dir DIR]"; exit 0
+  fi
+  if [ ! -f "$dir/$name.json" ]; then echo "ERROR unknown artwork '$name' (in $dir)"; exit 1; fi
+  if grep -q BAD "$dir/$name.json"; then
+    echo "ERROR artwork/$name.json › parts[0].fill.color: unknown palette key 'BAD'"; exit 3
+  fi
+  if [ "$4" = "preview" ]; then printf 'P' > "$out"; echo "Wrote preview to $out"; exit 0; fi
+  echo "$name: ok"; exit 0
 fi
 if [ "$1" = "tools/make_video.py" ]; then
   echo "\$ python -m history_shorts validate --script x"
