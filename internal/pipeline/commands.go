@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"clip-publisher/internal/config"
@@ -74,7 +75,7 @@ func ShotErrors(output string) []string {
 func RenderCmd(s config.Settings, script, workDir, outMP4, voiceProfile, music string) runner.Cmd {
 	args := []string{"tools/make_video.py", "--script", script, "--work", workDir, "--out", outMP4}
 	if m := config.MusicPath(s, music); m != "" {
-		args = append(args, "--music", m)
+		args = append(args, "--music", m, "--music-volume", strconv.FormatFloat(s.MusicVolume, 'f', 2, 64))
 	}
 	args = append(args, "--voice-cmd", VoiceCmdTemplate(s.VoiceBin, voiceProfile))
 	return runner.Cmd{Name: s.VideoPython, Args: args, Dir: s.VideoRepo, Env: env(s)}

@@ -18,6 +18,10 @@ export function CleanupPreview(arg1) {
   return window['go']['main']['App']['CleanupPreview'](arg1);
 }
 
+export function ClearVoice(arg1, arg2) {
+  return window['go']['main']['App']['ClearVoice'](arg1, arg2);
+}
+
 export function CreateVideo(arg1, arg2, arg3) {
   return window['go']['main']['App']['CreateVideo'](arg1, arg2, arg3);
 }
@@ -30,6 +34,10 @@ export function EditShotRaw(arg1, arg2, arg3) {
   return window['go']['main']['App']['EditShotRaw'](arg1, arg2, arg3);
 }
 
+export function EditSlideEffects(arg1, arg2, arg3) {
+  return window['go']['main']['App']['EditSlideEffects'](arg1, arg2, arg3);
+}
+
 export function EditSlideRaw(arg1, arg2, arg3) {
   return window['go']['main']['App']['EditSlideRaw'](arg1, arg2, arg3);
 }
@@ -38,8 +46,16 @@ export function EditSlideText(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['EditSlideText'](arg1, arg2, arg3, arg4, arg5);
 }
 
+export function EffectOptions(arg1) {
+  return window['go']['main']['App']['EffectOptions'](arg1);
+}
+
 export function FindPhotos(arg1, arg2) {
   return window['go']['main']['App']['FindPhotos'](arg1, arg2);
+}
+
+export function FixSlide(arg1, arg2, arg3) {
+  return window['go']['main']['App']['FixSlide'](arg1, arg2, arg3);
 }
 
 export function GetSettings() {

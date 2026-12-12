@@ -21,8 +21,9 @@ type Slide struct {
 	SceneSummary string
 	// Shot is the id of the animated shot (schema 2.6+) the slide belongs to: its "shot" field, or
 	// "_<slide id>" for a 2.6 slide without one (its own one-slide shot). Empty before 2.6.
-	Shot string
-	Raw  json.RawMessage
+	Shot    string
+	Effects Effects
+	Raw     json.RawMessage
 }
 
 // Shot is one entry of the top-level "shots" object (schema 2.6+), in file order.
@@ -141,7 +142,7 @@ func Parse(data []byte) (*Script, error) {
 		s.slides = append(s.slides, obj)
 		sl := Slide{
 			ID: f.ID, Title: f.Title, Subtitle: f.Subtitle, Narration: f.Narration, Claim: f.Claim,
-			SceneSummary: sceneSummary(f.Scene), Raw: rs,
+			SceneSummary: sceneSummary(f.Scene), Effects: parseEffects(rs), Raw: rs,
 		}
 		if animated {
 			sl.Shot = f.Shot
@@ -213,6 +214,12 @@ func shotSummary(id string, shots map[string]shotFields) string {
 		return "shot: " + id + " · " + rest
 	}
 	return "shot: " + id
+}
+
+// Has reports whether the script has a slide with this id.
+func (s *Script) Has(id string) bool {
+	_, err := s.index(id)
+	return err == nil
 }
 
 func (s *Script) index(id string) (int, error) {

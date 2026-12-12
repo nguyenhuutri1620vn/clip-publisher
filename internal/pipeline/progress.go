@@ -102,3 +102,9 @@ func voiceModTime(dir, id string) (time.Time, bool) {
 	}
 	return time.Time{}, false
 }
+
+// HasVoice reports whether a recorded voice (wav or flac) exists for slide id in dir.
+func HasVoice(dir, id string) bool {
+	_, ok := voiceModTime(dir, id)
+	return ok
+}

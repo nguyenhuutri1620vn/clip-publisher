@@ -55,6 +55,7 @@ type Service struct {
 	// rewritten (a re-render gets a new file), so entries never go stale.
 	durations map[string]float64
 	vlocks    map[int64]*sync.Mutex
+	catalogs  map[string]pipeline.EffectCatalog // effect names by make-video-free repo
 	// ownedProcess reports whether a process group left by a crashed run is ours to kill.
 	ownedProcess func(pgid int) bool
 	now          func() time.Time // clock for cleanup ages (tests move it)
@@ -84,7 +85,7 @@ func New(d Deps) *Service {
 		d: d, renderQ: jobs.NewQueue(), claudeQ: jobs.NewQueue(),
 		progress: map[int64]*ProgressDTO{}, logTail: map[int64][]string{}, warnings: map[string][]string{},
 		validating: map[string]bool{}, durations: map[string]float64{}, vlocks: map[int64]*sync.Mutex{},
-		ownedProcess: isPipelineGroup, now: time.Now,
+		catalogs: map[string]pipeline.EffectCatalog{}, ownedProcess: isPipelineGroup, now: time.Now,
 	}
 }
 

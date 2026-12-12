@@ -96,7 +96,7 @@ button.danger { color: var(--red); }
 button.link { background: none; border: none; box-shadow: none; padding: 0; color: var(--accent); }
 button.link:disabled { color: var(--label-3); }
 
-textarea, input[type="text"], select {
+textarea, input[type="text"], input[type="number"], select {
   background: var(--field-bg);
   border: 0.5px solid var(--control-border);
   border-radius: var(--r-sm);
@@ -342,3 +342,15 @@ button.destructive { background: var(--red); color: #fff; border-color: transpar
   border: 0.5px solid var(--separator); border-radius: 6px; }
 .slide-photo img { width: 72px; height: 72px; object-fit: cover; border-radius: 4px; flex: none; }
 .slide-photo .grow { flex: 1; min-width: 0; }
+/* Effects panel on a slide card */
+.effects-panel { margin-top: 8px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--card);
+  display: flex; flex-direction: column; gap: 10px; }
+.effects-group { display: flex; flex-direction: column; gap: 6px; }
+.check-row { display: flex; gap: 6px; align-items: center; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+.chip.on { background: var(--accent); color: #fff; }
+.cue-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.cue-row input[type="number"] { width: 58px; margin: 0 4px; }
+.note .fix { margin-left: 8px; }
+button.link.danger { color: var(--red); }

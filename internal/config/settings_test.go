@@ -26,6 +26,7 @@ func TestDefaults(t *testing.T) {
 		DefaultVoice: "narrator_mid",
 		DefaultMusic: "",
 		CleanupDays:  10,
+		MusicVolume:  DefaultMusicVolume,
 	}
 	if got != want {
 		t.Fatalf("got %+v\nwant %+v", got, want)

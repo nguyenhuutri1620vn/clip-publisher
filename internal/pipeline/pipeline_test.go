@@ -24,6 +24,7 @@ var st = config.Settings{
 	VideoPython: "/r/v/.venv/bin/python",
 	VoiceBin:    "/r/s/.venv/bin/make-voice-free",
 	ClaudeBin:   "/n/bin/claude",
+	MusicVolume: 0.25,
 }
 
 func TestValidateAndPreviewCmd(t *testing.T) {
@@ -44,7 +45,7 @@ func TestValidateAndPreviewCmd(t *testing.T) {
 func TestRenderCmd(t *testing.T) {
 	c := RenderCmd(st, "/w/s.json", "/w/voice", "/w/r/v1.mp4", "/r/s/voices/narrator_mid.json", "a.mp3")
 	want := []string{"tools/make_video.py", "--script", "/w/s.json", "--work", "/w/voice", "--out", "/w/r/v1.mp4",
-		"--music", "/r/v/music/a.mp3",
+		"--music", "/r/v/music/a.mp3", "--music-volume", "0.25",
 		"--voice-cmd", "/r/s/.venv/bin/make-voice-free voice {text} {wav} --voice /r/s/voices/narrator_mid.json --allow-noncommercial"}
 	if c.Name != st.VideoPython || c.Dir != "/r/v" || !reflect.DeepEqual(c.Args, want) {
 		t.Fatalf("%+v", c.Args)

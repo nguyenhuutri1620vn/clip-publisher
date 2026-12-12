@@ -100,6 +100,12 @@ export default function Settings() {
               {music.map(m => <option key={m} value={m}>{m}</option>)}
             </select>
           </label>
+          <label className="group-row">
+            <span>Âm lượng nhạc nền</span>
+            <input type="number" min={0.05} max={2} step={0.05} value={s.music_volume}
+                   onChange={e => { setS(config.Settings.createFrom({...s, music_volume: parseFloat(e.target.value) || 0})); setMsg(''); }}/>
+            <span className="hint small dim">0.05 đến 2. Mặc định 0.25 (nhỏ hơn giọng đọc); càng nhỏ càng nhẹ.</span>
+          </label>
         </div>
 
         <div className="group">

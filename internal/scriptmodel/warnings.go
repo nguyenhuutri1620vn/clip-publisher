@@ -11,7 +11,11 @@ import (
 type Warning struct {
 	SlideID string `json:"slideId"`
 	Message string `json:"message"`
+	Fix     string `json:"fix,omitempty"` // a one-click fix the app offers ("" = none)
 }
+
+// FixSoftenCaps writes a slide's all-capital narration words in lower case (SoftenCaps).
+const FixSoftenCaps = "soften_caps"
 
 const (
 	syllablesPerSecond = 4.5  // measured on real narrator_mid voices
@@ -40,12 +44,16 @@ func ScriptWarnings(s *Script) []Warning {
 	for _, sl := range s.Slides {
 		est := EstimateNarrationSeconds(sl.Narration)
 		if est > voiceRiskSeconds {
-			out = append(out, Warning{sl.ID, fmt.Sprintf("Lời đọc ~%.0fs, có thể vượt giới hạn 14s", est)})
+			out = append(out, Warning{SlideID: sl.ID, Message: fmt.Sprintf("Lời đọc ~%.0fs, có thể vượt giới hạn 14s", est)})
+		}
+		if words := ShoutedWords(sl.Narration); len(words) > 0 {
+			out = append(out, Warning{SlideID: sl.ID, Fix: FixSoftenCaps, Message: fmt.Sprintf(
+				"Lời đọc có chữ IN HOA (%s): giọng đọc có thể đọc thành tiếng Anh", strings.Join(words, ", "))})
 		}
 		total += est + slidePadding
 	}
 	if len(s.Slides) > 0 && (total < minTotal || total > maxTotal) {
-		out = append(out, Warning{"", fmt.Sprintf("Tổng thời lượng ước tính %.0fs (nên 15–90s)", total)})
+		out = append(out, Warning{Message: fmt.Sprintf("Tổng thời lượng ước tính %.0fs (nên 15–90s)", total)})
 	}
 	return out
 }
