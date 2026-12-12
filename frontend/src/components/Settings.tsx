@@ -2,6 +2,7 @@ import {useEffect, useState} from 'react';
 import {api, Check, errText, fmtBytes, Settings as S} from '../api';
 import {service} from '../../wailsjs/go/models';
 import {config} from '../../wailsjs/go/models';
+import PreviewButton from './PreviewButton';
 
 const fields: {key: keyof S; label: string; hint?: string; readOnly?: boolean}[] = [
   {key: 'video_repo', label: 'Thư mục make-video-free'},
@@ -89,16 +90,22 @@ export default function Settings() {
           </label>
           <label className="group-row">
             <span>Giọng đọc mặc định</span>
-            <select value={s.default_voice} onChange={e => set('default_voice', e.target.value)}>
-              {voices.map(v => <option key={v} value={v}>{v}</option>)}
-            </select>
+            <span className="picker">
+              <select value={s.default_voice} onChange={e => set('default_voice', e.target.value)}>
+                {voices.map(v => <option key={v} value={v}>{v}</option>)}
+              </select>
+              <PreviewButton kind="voice" name={s.default_voice}/>
+            </span>
           </label>
           <label className="group-row">
             <span>Nhạc nền mặc định</span>
-            <select value={s.default_music} onChange={e => set('default_music', e.target.value)}>
-              <option value="">Không có nhạc</option>
-              {music.map(m => <option key={m} value={m}>{m}</option>)}
-            </select>
+            <span className="picker">
+              <select value={s.default_music} onChange={e => set('default_music', e.target.value)}>
+                <option value="">Không có nhạc</option>
+                {music.map(m => <option key={m} value={m}>{m}</option>)}
+              </select>
+              <PreviewButton kind="music" name={s.default_music}/>
+            </span>
           </label>
           <label className="group-row">
             <span>Âm lượng nhạc nền</span>

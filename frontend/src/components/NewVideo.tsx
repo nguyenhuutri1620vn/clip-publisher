@@ -1,5 +1,6 @@
 import {useEffect, useState} from 'react';
 import {api, errText} from '../api';
+import PreviewButton from './PreviewButton';
 
 const sample = `CẢNH 1
 Thời gian: 0:00 – 0:04
@@ -43,16 +44,22 @@ export default function NewVideo({onCreated}: {onCreated: (id: number) => void})
         <div className="field-row">
           <label className="field">
             Giọng đọc
-            <select value={voice} onChange={e => setVoice(e.target.value)}>
-              {voices.map(v => <option key={v} value={v}>{v}</option>)}
-            </select>
+            <span className="picker">
+              <select value={voice} onChange={e => setVoice(e.target.value)}>
+                {voices.map(v => <option key={v} value={v}>{v}</option>)}
+              </select>
+              <PreviewButton kind="voice" name={voice}/>
+            </span>
           </label>
           <label className="field">
             Nhạc nền
-            <select value={track} onChange={e => setTrack(e.target.value)}>
-              <option value="">Không có nhạc</option>
-              {music.map(m => <option key={m} value={m}>{m}</option>)}
-            </select>
+            <span className="picker">
+              <select value={track} onChange={e => setTrack(e.target.value)}>
+                <option value="">Không có nhạc</option>
+                {music.map(m => <option key={m} value={m}>{m}</option>)}
+              </select>
+              <PreviewButton kind="music" name={track}/>
+            </span>
           </label>
           <button className="primary" disabled={busy || !text.trim()} onClick={create}>
             {busy ? 'Đang gửi cho Claude…' : 'Tạo script'}

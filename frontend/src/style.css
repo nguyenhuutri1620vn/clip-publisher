@@ -354,3 +354,9 @@ button.destructive { background: var(--red); color: #fff; border-color: transpar
 .cue-row input[type="number"] { width: 58px; margin: 0 4px; }
 .note .fix { margin-left: 8px; }
 button.link.danger { color: var(--red); }
+
+/* Voice / music picker with its "Nghe thử" button */
+.picker { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.picker select { flex: 1; min-width: 0; }
+.preview { display: inline-flex; gap: 8px; align-items: center; white-space: nowrap; }
+.error-text { color: var(--red); }
