@@ -108,3 +108,65 @@ func TestFindClaudeProbesUserDirs(t *testing.T) {
 		t.Fatal("Defaults does not use FindClaude")
 	}
 }
+
+// App-owned voices and music live in <workspace>/voices and <workspace>/music (the sibling repos
+// are read-only). Both folders are listed; on a name clash the workspace copy wins.
+func TestWorkspaceVoicesMusic(t *testing.T) {
+	root := t.TempDir()
+	s := Settings{
+		VoiceRepo: filepath.Join(root, "voice"),
+		VideoRepo: filepath.Join(root, "video"),
+		Workspace: filepath.Join(root, "ws"),
+	}
+	for _, d := range []string{
+		filepath.Join(s.VoiceRepo, "voices"), filepath.Join(s.VideoRepo, "music"),
+		filepath.Join(s.Workspace, "voices"), filepath.Join(s.Workspace, "music"),
+	} {
+		os.MkdirAll(d, 0o755)
+	}
+	write := func(dir string, names ...string) {
+		for _, n := range names {
+			os.WriteFile(filepath.Join(dir, n), nil, 0o644)
+		}
+	}
+	write(filepath.Join(s.VoiceRepo, "voices"), "narrator_mid.json", "shared.json")
+	write(filepath.Join(s.Workspace, "voices"), "nu_tram.json", "shared.json", "nu_tram.wav", "README.txt")
+	write(filepath.Join(s.VideoRepo, "music"), "old.mp3", "same.mp3")
+	write(filepath.Join(s.Workspace, "music"), "new.mp3", "same.mp3", "SOURCES.txt")
+
+	v, err := ListVoices(s)
+	if err != nil || !reflect.DeepEqual(v, []string{"narrator_mid", "nu_tram", "shared"}) {
+		t.Fatalf("voices %v %v", v, err)
+	}
+	m, err := ListMusic(s)
+	if err != nil || !reflect.DeepEqual(m, []string{"new.mp3", "old.mp3", "same.mp3"}) {
+		t.Fatalf("music %v %v", m, err)
+	}
+	if got := VoiceProfilePath(s, "nu_tram"); got != filepath.Join(s.Workspace, "voices", "nu_tram.json") {
+		t.Fatalf("workspace voice path %s", got)
+	}
+	if got := VoiceProfilePath(s, "shared"); got != filepath.Join(s.Workspace, "voices", "shared.json") {
+		t.Fatalf("clash should prefer workspace: %s", got)
+	}
+	if got := VoiceProfilePath(s, "narrator_mid"); got != filepath.Join(s.VoiceRepo, "voices", "narrator_mid.json") {
+		t.Fatalf("repo voice path %s", got)
+	}
+	if got := MusicPath(s, "new.mp3"); got != filepath.Join(s.Workspace, "music", "new.mp3") {
+		t.Fatalf("workspace music path %s", got)
+	}
+	if got := MusicPath(s, "old.mp3"); got != filepath.Join(s.VideoRepo, "music", "old.mp3") {
+		t.Fatalf("repo music path %s", got)
+	}
+}
+
+// A workspace without voices/ or music/ folders still lists the repo ones.
+func TestWorkspaceFoldersOptional(t *testing.T) {
+	root := t.TempDir()
+	s := Settings{VoiceRepo: filepath.Join(root, "voice"), Workspace: filepath.Join(root, "ws")}
+	os.MkdirAll(filepath.Join(s.VoiceRepo, "voices"), 0o755)
+	os.WriteFile(filepath.Join(s.VoiceRepo, "voices", "a.json"), nil, 0o644)
+	v, err := ListVoices(s)
+	if err != nil || !reflect.DeepEqual(v, []string{"a"}) {
+		t.Fatalf("voices %v %v", v, err)
+	}
+}

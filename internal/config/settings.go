@@ -3,6 +3,8 @@ package config
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -122,23 +124,76 @@ func listFiles(dir string, keep func(name string) (string, bool)) ([]string, err
 	return out, nil
 }
 
-// ListVoices returns the voice profile names in make-voice-free/voices.
+// Voices and music come from two folders: the app's own <workspace>/voices and <workspace>/music
+// (the sibling repos are read-only, CLAUDE.md rule 1), then make-voice-free/voices and
+// make-video-free/music. On a name clash the workspace copy wins. A missing folder lists nothing.
+
+func voiceDirs(s Settings) []string {
+	return assetDirs(s.Workspace, "voices", filepath.Join(s.VoiceRepo, "voices"))
+}
+
+func musicDirs(s Settings) []string {
+	return assetDirs(s.Workspace, "music", filepath.Join(s.VideoRepo, "music"))
+}
+
+func assetDirs(workspace, sub, repoDir string) []string {
+	if workspace == "" {
+		return []string{repoDir}
+	}
+	return []string{filepath.Join(workspace, sub), repoDir}
+}
+
+// listUnion lists every dir (missing ones skipped) and returns the sorted, de-duplicated names.
+func listUnion(dirs []string, keep func(name string) (string, bool)) ([]string, error) {
+	seen := map[string]bool{}
+	out := []string{}
+	for _, d := range dirs {
+		names, err := listFiles(d, keep)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, n := range names {
+			if !seen[n] {
+				seen[n] = true
+				out = append(out, n)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+// firstExisting returns dir/file in the first dir that has it, else in the last dir.
+func firstExisting(dirs []string, file string) string {
+	for _, d := range dirs {
+		p := filepath.Join(d, file)
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
+	}
+	return filepath.Join(dirs[len(dirs)-1], file)
+}
+
+// ListVoices returns the voice profile names (workspace voices + make-voice-free/voices).
 func ListVoices(s Settings) ([]string, error) {
-	return listFiles(filepath.Join(s.VoiceRepo, "voices"), func(n string) (string, bool) {
+	return listUnion(voiceDirs(s), func(n string) (string, bool) {
 		return strings.TrimSuffix(n, ".json"), strings.HasSuffix(n, ".json")
 	})
 }
 
 // VoiceProfilePath is the JSON profile file of a voice name.
 func VoiceProfilePath(s Settings, name string) string {
-	return filepath.Join(s.VoiceRepo, "voices", name+".json")
+	return firstExisting(voiceDirs(s), name+".json")
 }
 
 var musicExt = map[string]bool{".mp3": true, ".wav": true, ".m4a": true, ".flac": true}
 
-// ListMusic returns the music file names in make-video-free/music.
+// ListMusic returns the music file names (workspace music + make-video-free/music).
 func ListMusic(s Settings) ([]string, error) {
-	return listFiles(filepath.Join(s.VideoRepo, "music"), func(n string) (string, bool) {
+	return listUnion(musicDirs(s), func(n string) (string, bool) {
 		return n, musicExt[strings.ToLower(filepath.Ext(n))]
 	})
 }
@@ -148,5 +203,5 @@ func MusicPath(s Settings, name string) string {
 	if name == "" {
 		return ""
 	}
-	return filepath.Join(s.VideoRepo, "music", name)
+	return firstExisting(musicDirs(s), name)
 }
