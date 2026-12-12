@@ -129,7 +129,8 @@ func renderKey(id int64) string { return fmt.Sprintf("render:%d", id) }
 func claudeKey(id int64) string { return fmt.Sprintf("claude:%d", id) }
 
 func isBusy(v store.Video) bool {
-	return v.Status == store.StatusRendering || v.Status == store.StatusGeneratingScript
+	return v.Status == store.StatusRendering || v.Status == store.StatusGeneratingScript ||
+		v.Status == store.StatusDrawingArtwork
 }
 
 func (s *Service) videoDir(v store.Video) string { return s.d.WS.VideoDir(v.Slug) }

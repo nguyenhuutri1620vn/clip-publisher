@@ -77,3 +77,21 @@ func TestThumbCmd(t *testing.T) {
 		t.Fatalf("%+v", c)
 	}
 }
+
+func TestCandidateArtworkDir(t *testing.T) {
+	repo := t.TempDir()
+	with := publish(t, repo, "co_loa", "A", 1)
+	write(t, filepath.Join(with, "artwork", "ngai.json"), "{}")
+	publish(t, repo, "trong_dong", "B", 1)
+	got, err := Scan(repo)
+	if err != nil || len(got) != 2 {
+		t.Fatalf("%v %v", got, err)
+	}
+	dirs := map[string]string{}
+	for _, c := range got {
+		dirs[c.Title] = c.ArtworkDir
+	}
+	if dirs["A"] != filepath.Join(with, "artwork") || dirs["B"] != "" {
+		t.Fatalf("%v", dirs)
+	}
+}

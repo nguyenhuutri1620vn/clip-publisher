@@ -271,3 +271,77 @@ func TestSoftenNarration(t *testing.T) {
 		t.Fatal("unparseable script must be returned unchanged")
 	}
 }
+
+func TestPromptHasCatalogAndArtworkRules(t *testing.T) {
+	p := BuildPrompt("CONTRACT-TEXT", nil, Request{Input: "x", Catalog: "throne — Ngai — Ngai vàng", ArtworkLimit: 5})
+	ci, ai := strings.Index(p, "===== CONTRACT"), strings.Index(p, "===== ARTWORK CATALOG")
+	if ci < 0 || ai < ci || !strings.Contains(p, "throne — Ngai — Ngai vàng") {
+		t.Fatal("catalog missing or before the contract")
+	}
+	for _, want := range []string{`"new_artwork"`, "at most 5", "cần ảnh thật", "photo_queries"} {
+		if !strings.Contains(p, want) {
+			t.Errorf("prompt lacks %q", want)
+		}
+	}
+}
+
+func TestExtractNewArtwork(t *testing.T) {
+	o, err := ExtractOutput(`{"script": {"slides": []}, "notes": {"slides": {}}, "summary": "s",
+	  "new_artwork": [{"name": "ngai_do", "title": "Ngai", "brief": "b", "plane": "mid", "size": "300", "motion": "none", "slides": ["a"], "fallback": null}]}`)
+	if err != nil || len(o.NewArtwork) != 1 || o.NewArtwork[0].Name != "ngai_do" || o.NewArtwork[0].Fallback != "" || o.NewArtwork[0].Slides[0] != "a" {
+		t.Fatalf("%+v %v", o, err)
+	}
+}
+
+func TestLoadArtworkCatalog(t *testing.T) {
+	repo := t.TempDir()
+	lib := filepath.Join(repo, "themes", "son_mai", "artwork")
+	os.MkdirAll(lib, 0o755)
+	os.WriteFile(filepath.Join(lib, "torch.json"), []byte(`{"artwork":"1","title":"Đuốc","description":"Đuốc cháy","parts":[]}`), 0o644)
+	os.WriteFile(filepath.Join(lib, "throne.json"), []byte(`{"artwork":"1","title":"Ngai","parts":[]}`), 0o644)
+	os.WriteFile(filepath.Join(lib, "Bad.json"), []byte(`{}`), 0o644)
+	got, err := LoadArtworkCatalog(repo)
+	if err != nil || got != "throne — Ngai — \ntorch — Đuốc — Đuốc cháy" {
+		t.Fatalf("%q %v", got, err)
+	}
+}
+
+func TestGeneratePrepareRunsBeforeValidate(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("FAKE_CLAUDE_STATE", filepath.Join(dir, "n"))
+	t.Setenv("FAKE_CLAUDE_REPLY", envelope(t, dir, "r", okOutput))
+	var order []string
+	g := newGen(t)
+	g.Prepare = func(_ context.Context, out *Output) error {
+		order = append(order, "prepare")
+		out.Summary = "prepared"
+		return nil
+	}
+	n := 0
+	validate := func(context.Context, []byte) ([]string, error) {
+		order = append(order, "validate")
+		n++
+		if n == 1 {
+			return []string{"e1"}, nil
+		}
+		return nil, nil
+	}
+	out, err := g.Generate(context.Background(), Request{Input: "x"}, validate)
+	if err != nil || out.Summary != "prepared" || strings.Join(order, ",") != "prepare,validate,prepare,validate" {
+		t.Fatalf("%v %v %v", order, out, err)
+	}
+	g.Prepare = func(context.Context, *Output) error { return errors.New("boom") }
+	if _, err := g.Generate(context.Background(), Request{Input: "x"}, validate); err == nil || err.Error() != "boom" {
+		t.Fatalf("prepare error not returned: %v", err)
+	}
+}
+
+func TestPromptCatalogOnlyWithoutLimit(t *testing.T) {
+	p := BuildPrompt("C", nil, Request{Input: "x", Catalog: "throne — Ngai — Ngai vàng", ArtworkLimit: 0})
+	if !strings.Contains(p, `"new_artwork" must be []`) || strings.Contains(p, "declare a new drawing") {
+		t.Fatal("limit 0 must allow the catalog only")
+	}
+	if !strings.Contains(p, `"schema_version": "2.6"`) {
+		t.Fatal("schema")
+	}
+}

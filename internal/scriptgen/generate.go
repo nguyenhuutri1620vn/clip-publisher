@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"clip-publisher/internal/claudecli"
 	"clip-publisher/internal/config"
 	"clip-publisher/internal/runner"
 	"clip-publisher/internal/scriptmodel"
@@ -38,12 +39,18 @@ type Generator struct {
 	Timeout    time.Duration
 	MaxRepairs int
 	OnStart    func(pgid int) // optional: lets the caller record the running Claude process
+
+	Catalog      string // theme artwork list sent after the contract ("" = none)
+	ArtworkLimit int
+	// Prepare runs after each Claude reply and before validate (draws new artwork); nil = skip.
+	Prepare func(ctx context.Context, out *Output) error
 }
 
 // Generate asks Claude, validates, and feeds errors back up to MaxRepairs times.
 func (g *Generator) Generate(ctx context.Context, r Request, validate Validator) (*Output, error) {
 	var last *Output
 	var errs []string
+	r.Catalog, r.ArtworkLimit = g.Catalog, g.ArtworkLimit
 	for round := 0; round <= g.MaxRepairs; round++ {
 		out, err := g.call(ctx, BuildPrompt(g.Contract, g.Examples, r))
 		if err != nil {
@@ -54,6 +61,11 @@ func (g *Generator) Generate(ctx context.Context, r Request, validate Validator)
 			return nil, err
 		}
 		out.Script = softenNarration(pretty)
+		if g.Prepare != nil {
+			if err := g.Prepare(ctx, out); err != nil {
+				return nil, err
+			}
+		}
 		last = out
 		errs, err = validate(ctx, out.Script)
 		if err != nil {
@@ -71,7 +83,7 @@ func (g *Generator) Generate(ctx context.Context, r Request, validate Validator)
 func (g *Generator) call(ctx context.Context, prompt string) (*Output, error) {
 	c := runner.Cmd{
 		Name:    g.Settings.ClaudeBin,
-		Args:    append([]string{"-p", "--output-format", "json", "--tools", "", "--no-session-persistence"}, config.ClaudeModelArgs(g.Settings)...),
+		Args:    append(append([]string(nil), claudecli.NoToolsArgs...), config.ClaudeModelArgs(g.Settings)...),
 		Stdin:   prompt,
 		Dir:     os.TempDir(), // neutral cwd: no project CLAUDE.md pulled into the prompt
 		Env:     runner.ChildEnv(os.Environ(), filepath.Dir(g.Settings.ClaudeBin)),

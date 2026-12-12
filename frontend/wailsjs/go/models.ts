@@ -13,6 +13,8 @@ export namespace config {
 	    cleanup_days: number;
 	    cleanup_auto: boolean;
 	    music_volume: number;
+	    max_new_artwork: number;
+	    artwork_self_review: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -32,6 +34,8 @@ export namespace config {
 	        this.cleanup_days = source["cleanup_days"];
 	        this.cleanup_auto = source["cleanup_auto"];
 	        this.music_volume = source["music_volume"];
+	        this.max_new_artwork = source["max_new_artwork"];
+	        this.artwork_self_review = source["artwork_self_review"];
 	    }
 	}
 
@@ -249,6 +253,26 @@ export namespace scriptmodel {
 
 export namespace service {
 	
+	export class ArtworkDTO {
+	    name: string;
+	    title: string;
+	    previewUrl: string;
+	    failed: boolean;
+	    reason: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ArtworkDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.title = source["title"];
+	        this.previewUrl = source["previewUrl"];
+	        this.failed = source["failed"];
+	        this.reason = source["reason"];
+	    }
+	}
 	export class CleanupResult {
 	    videos: number;
 	    bytes: number;
@@ -356,6 +380,7 @@ export namespace service {
 	    photos: photos.Ref[];
 	    effects: scriptmodel.Effects;
 	    hasVoice: boolean;
+	    artwork: ArtworkDTO[];
 	
 	    static createFrom(source: any = {}) {
 	        return new SlideDTO(source);
@@ -383,6 +408,7 @@ export namespace service {
 	        this.photos = this.convertValues(source["photos"], photos.Ref);
 	        this.effects = this.convertValues(source["effects"], scriptmodel.Effects);
 	        this.hasVoice = source["hasVoice"];
+	        this.artwork = this.convertValues(source["artwork"], ArtworkDTO);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

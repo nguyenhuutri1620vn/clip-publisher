@@ -9,6 +9,7 @@ import (
 
 	"clip-publisher/internal/photos"
 	"clip-publisher/internal/scriptmodel"
+	"clip-publisher/internal/store"
 )
 
 // photoTimeout bounds one Commons request (search or download).
@@ -57,11 +58,19 @@ func (s *Service) PickPhoto(videoID int64, slideID string, cand photos.Candidate
 	if err != nil {
 		return err
 	}
-	csc, err := scriptmodel.Parse(cited)
+	return s.placeImage(v, dir, raw, cited, slideID, file.Rel, "photo", "frame", photos.ShortCredit(cand),
+		photos.Ref{SHA256: file.SHA256, File: file.Rel, Credit: file.Credit, PageURL: cand.PageURL})
+}
+
+// placeImage puts file into slideID's scene of script (raw with any source already cited),
+// saves one new version when that changes anything, and records ref with the slide's previous
+// scene. Replacing an image keeps the drawn scene recorded when the first image went in.
+func (s *Service) placeImage(v store.Video, dir string, raw, script []byte, slideID, file, kind, fit, credit string, ref photos.Ref) error {
+	sc, err := scriptmodel.Parse(script)
 	if err != nil {
 		return err
 	}
-	out, prev, err := csc.WithSlidePhoto(slideID, file.Rel, photos.ShortCredit(cand))
+	out, prev, err := sc.WithSlideImage(slideID, file, kind, fit, credit)
 	if err != nil {
 		return err
 	}
@@ -69,19 +78,18 @@ func (s *Service) PickPhoto(videoID int64, slideID string, cand photos.Candidate
 	if err != nil {
 		return err
 	}
-	// Replacing a photo keeps the drawn scene recorded when the first photo went in.
 	if sc.PhotoFile(slideID) != "" {
 		if first := photos.FirstPrev(index[slideID]); first != nil {
 			prev = first
 		}
 	}
-	if !bytes.Equal(out, raw) { // the same photo picked again changes nothing
+	ref.Prev = prev
+	if !bytes.Equal(out, raw) { // the same image placed again changes nothing
 		if err := s.saveManual(v, out, "manual", "Thêm ảnh cho cảnh "+slideID); err != nil {
 			return err
 		}
 	}
-	return photos.AddRef(dir, slideID, photos.Ref{SHA256: file.SHA256, File: file.Rel, Credit: file.Credit,
-		PageURL: cand.PageURL, Prev: prev})
+	return photos.AddRef(dir, slideID, ref)
 }
 
 // RemovePhoto takes the photo out of slideID's scene and puts back the drawn scene it replaced,

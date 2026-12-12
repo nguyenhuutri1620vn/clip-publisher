@@ -41,6 +41,7 @@ type Script struct {
 	Shots         []Shot
 	top           *object
 	slides        []*object
+	raw           []byte // the bytes Parse read
 }
 
 type slideFields struct {
@@ -87,7 +88,7 @@ func Parse(data []byte) (*Script, error) {
 	if err != nil {
 		return nil, fmt.Errorf("script.json không hợp lệ: %w", err)
 	}
-	s := &Script{top: top}
+	s := &Script{top: top, raw: append([]byte(nil), data...)}
 	if raw, ok := top.vals["schema_version"]; ok {
 		_ = json.Unmarshal(raw, &s.SchemaVersion)
 	}

@@ -150,6 +150,21 @@ export default function Settings() {
           </div>
         </div>
 
+        <div className="group">
+          <label className="group-row">
+            <span>Số hình vẽ mới tối đa mỗi video</span>
+            <input type="number" min={0} max={30} value={s.max_new_artwork}
+                   onChange={e => set('max_new_artwork', Math.max(0, Math.floor(Number(e.target.value) || 0)))}/>
+            <span className="hint small dim">Claude vẽ thêm đồ vật, tình tiết mà thư viện chưa có. 0 = không vẽ.</span>
+          </label>
+          <label className="group-row">
+            <span>Cho Claude tự xem lại hình</span>
+            <input type="checkbox" checked={s.artwork_self_review}
+                   onChange={e => set('artwork_self_review', e.target.checked)}/>
+            <span className="hint small dim">Mỗi hình tốn thêm một lần gọi Claude để sửa chỗ chưa rõ.</span>
+          </label>
+        </div>
+
         <div className="toolbar">
           <button onClick={doctor} disabled={checking}>{checking ? 'Đang kiểm tra…' : 'Kiểm tra công cụ'}</button>
           <span className="grow"/>

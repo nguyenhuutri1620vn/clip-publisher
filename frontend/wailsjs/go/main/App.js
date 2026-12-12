@@ -10,6 +10,10 @@ export function Chat(arg1, arg2) {
   return window['go']['main']['App']['Chat'](arg1, arg2);
 }
 
+export function ChooseOwnImage(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['ChooseOwnImage'](arg1, arg2, arg3, arg4);
+}
+
 export function Cleanup(arg1) {
   return window['go']['main']['App']['Cleanup'](arg1);
 }
@@ -96,6 +100,10 @@ export function PickPhoto(arg1, arg2, arg3) {
 
 export function Preview(arg1) {
   return window['go']['main']['App']['Preview'](arg1);
+}
+
+export function RedrawArtwork(arg1, arg2, arg3) {
+  return window['go']['main']['App']['RedrawArtwork'](arg1, arg2, arg3);
 }
 
 export function RemovePhoto(arg1, arg2) {

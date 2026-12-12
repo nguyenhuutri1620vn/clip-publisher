@@ -71,6 +71,31 @@ func ShotErrors(output string) []string {
 	return out
 }
 
+// ArtworkCheckCmd checks one artwork file in dir (make-video-free M14 `--dir`).
+func ArtworkCheckCmd(s config.Settings, dir, name string) runner.Cmd {
+	return hs(s, "artwork", "check", "--dir", dir, "--name", name)
+}
+
+// ArtworkPreviewCmd draws one artwork file in dir to a one-phase PNG.
+func ArtworkPreviewCmd(s config.Settings, dir, name, out string) runner.Cmd {
+	return hs(s, "artwork", "preview", "--dir", dir, "--name", name, "--out", out, "--phases", "1")
+}
+
+// ParseArtworkCheck reads `artwork check --name name` output: ok iff it printed "<name>: ok" and
+// no ERROR line; errs are the ERROR lines without the prefix.
+func ParseArtworkCheck(output, name string) (ok bool, errs []string) {
+	for _, l := range strings.Split(output, "\n") {
+		l = strings.TrimSpace(l)
+		switch {
+		case strings.HasPrefix(l, "ERROR"):
+			errs = append(errs, strings.TrimSpace(strings.TrimPrefix(l, "ERROR")))
+		case l == name+": ok":
+			ok = true
+		}
+	}
+	return ok && len(errs) == 0, errs
+}
+
 // RenderCmd runs the one-command pipeline tools/make_video.py (voice + video).
 func RenderCmd(s config.Settings, script, workDir, outMP4, voiceProfile, music string) runner.Cmd {
 	args := []string{"tools/make_video.py", "--script", script, "--work", workDir, "--out", outMP4}

@@ -31,6 +31,10 @@ type Settings struct {
 	CleanupAuto bool `json:"cleanup_auto"`
 	// MusicVolume is the --music-volume passed to make_video.py (0 to 2; the tool's own default is 0.6).
 	MusicVolume float64 `json:"music_volume"`
+	// MaxNewArtwork caps the artwork Claude draws for one video (0 = draw nothing).
+	MaxNewArtwork int `json:"max_new_artwork"`
+	// ArtworkSelfReview lets Claude look at each drawing's preview once and fix it.
+	ArtworkSelfReview bool `json:"artwork_self_review"`
 }
 
 // DefaultCleanupDays is the cleanup age used when none is saved.
@@ -38,6 +42,9 @@ const DefaultCleanupDays = 10
 
 // DefaultMusicVolume keeps background music under the narration.
 const DefaultMusicVolume = 0.25
+
+// DefaultMaxNewArtwork is the default cap on new artwork per video.
+const DefaultMaxNewArtwork = 8
 
 const settingsKey = "settings"
 
@@ -62,16 +69,18 @@ func Defaults(home string, lookPath func(string) (string, error)) Settings {
 	voice := filepath.Join(code, "make-voice-free")
 	claude := FindClaude(home, lookPath)
 	return Settings{
-		VideoRepo:    video,
-		VoiceRepo:    voice,
-		VideoPython:  filepath.Join(video, ".venv", "bin", "python"),
-		VoiceBin:     filepath.Join(voice, ".venv", "bin", "make-voice-free"),
-		ClaudeBin:    claude,
-		ClaudeModel:  "haiku",
-		Workspace:    filepath.Join(home, "ClipPublisher"),
-		DefaultVoice: "narrator_mid",
-		CleanupDays:  DefaultCleanupDays,
-		MusicVolume:  DefaultMusicVolume,
+		VideoRepo:         video,
+		VoiceRepo:         voice,
+		VideoPython:       filepath.Join(video, ".venv", "bin", "python"),
+		VoiceBin:          filepath.Join(voice, ".venv", "bin", "make-voice-free"),
+		ClaudeBin:         claude,
+		ClaudeModel:       "haiku",
+		Workspace:         filepath.Join(home, "ClipPublisher"),
+		DefaultVoice:      "narrator_mid",
+		CleanupDays:       DefaultCleanupDays,
+		MusicVolume:       DefaultMusicVolume,
+		MaxNewArtwork:     DefaultMaxNewArtwork,
+		ArtworkSelfReview: true,
 	}
 }
 
@@ -132,6 +141,18 @@ func Load(st *store.Store, defaults Settings) (Settings, error) {
 	out.CleanupAuto = saved.CleanupAuto
 	if saved.MusicVolume > 0 { // 0 means "never saved" here; "no music" is the empty default_music
 		out.MusicVolume = saved.MusicVolume
+	}
+	// Keys added later: absent in an older saved file → keep the default.
+	var extra struct {
+		MaxNewArtwork     *int  `json:"max_new_artwork"`
+		ArtworkSelfReview *bool `json:"artwork_self_review"`
+	}
+	_ = json.Unmarshal([]byte(raw), &extra)
+	if extra.MaxNewArtwork != nil && *extra.MaxNewArtwork >= 0 {
+		out.MaxNewArtwork = *extra.MaxNewArtwork
+	}
+	if extra.ArtworkSelfReview != nil {
+		out.ArtworkSelfReview = *extra.ArtworkSelfReview
 	}
 	return out, nil
 }
