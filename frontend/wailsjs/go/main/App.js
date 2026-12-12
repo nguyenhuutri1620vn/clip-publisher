@@ -10,6 +10,14 @@ export function Chat(arg1, arg2) {
   return window['go']['main']['App']['Chat'](arg1, arg2);
 }
 
+export function Cleanup(arg1) {
+  return window['go']['main']['App']['Cleanup'](arg1);
+}
+
+export function CleanupPreview(arg1) {
+  return window['go']['main']['App']['CleanupPreview'](arg1);
+}
+
 export function CreateVideo(arg1, arg2, arg3) {
   return window['go']['main']['App']['CreateVideo'](arg1, arg2, arg3);
 }

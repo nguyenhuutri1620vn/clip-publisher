@@ -24,6 +24,7 @@ func TestDefaults(t *testing.T) {
 		Workspace:    "/Users/x/ClipPublisher",
 		DefaultVoice: "narrator_mid",
 		DefaultMusic: "",
+		CleanupDays:  10,
 	}
 	if got != want {
 		t.Fatalf("got %+v\nwant %+v", got, want)
@@ -106,5 +107,25 @@ func TestFindClaudeProbesUserDirs(t *testing.T) {
 	}
 	if Defaults(home, lookFail).ClaudeBin != filepath.Join(local, "claude") {
 		t.Fatal("Defaults does not use FindClaude")
+	}
+}
+
+func TestCleanupSettings(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	def := Defaults("/Users/x", lookOK)
+	if def.CleanupDays != 10 || def.CleanupAuto {
+		t.Fatalf("defaults: %d %v", def.CleanupDays, def.CleanupAuto)
+	}
+	st.SetSetting("settings", `{"cleanup_days":0}`)
+	if got, _ := Load(st, def); got.CleanupDays != 10 {
+		t.Fatalf("zero days kept: %d", got.CleanupDays)
+	}
+	st.SetSetting("settings", `{"cleanup_days":3,"cleanup_auto":true}`)
+	if got, _ := Load(st, def); got.CleanupDays != 3 || !got.CleanupAuto {
+		t.Fatalf("saved: %d %v", got.CleanupDays, got.CleanupAuto)
 	}
 }
