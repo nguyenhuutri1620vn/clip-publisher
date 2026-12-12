@@ -11,6 +11,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"clip-publisher/internal/config"
 	"clip-publisher/internal/runner"
@@ -23,6 +24,7 @@ var st = config.Settings{
 	VideoPython: "/r/v/.venv/bin/python",
 	VoiceBin:    "/r/s/.venv/bin/make-voice-free",
 	ClaudeBin:   "/n/bin/claude",
+	MusicVolume: 0.25,
 }
 
 func TestValidateAndPreviewCmd(t *testing.T) {
@@ -43,7 +45,7 @@ func TestValidateAndPreviewCmd(t *testing.T) {
 func TestRenderCmd(t *testing.T) {
 	c := RenderCmd(st, "/w/s.json", "/w/voice", "/w/r/v1.mp4", "/r/s/voices/narrator_mid.json", "a.mp3")
 	want := []string{"tools/make_video.py", "--script", "/w/s.json", "--work", "/w/voice", "--out", "/w/r/v1.mp4",
-		"--music", "/r/v/music/a.mp3",
+		"--music", "/r/v/music/a.mp3", "--music-volume", "0.25",
 		"--voice-cmd", "/r/s/.venv/bin/make-voice-free voice {text} {wav} --voice /r/s/voices/narrator_mid.json --allow-noncommercial"}
 	if c.Name != st.VideoPython || c.Dir != "/r/v" || !reflect.DeepEqual(c.Args, want) {
 		t.Fatalf("%+v", c.Args)
@@ -149,6 +151,29 @@ func TestPendingVoices(t *testing.T) {
 	}
 }
 
+// A voice older than its .txt is re-recorded by make_video.py even though the text matches, and
+// the .txt is compared the way export-narration normalises it.
+func TestPendingVoicesFollowsMakeVideo(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
+	write := func(name, body string, mod time.Time) {
+		p := filepath.Join(dir, name)
+		os.WriteFile(p, []byte(body), 0o644)
+		os.Chtimes(p, mod, mod)
+	}
+	write("stale.txt", "Lời\n", now)
+	write("stale.wav", "", now.Add(-time.Minute)) // recording failed after the text changed
+	write("tidy.txt", "Dòng một\nDòng hai\n", now.Add(-time.Minute))
+	write("tidy.wav", "", now)
+	s := &scriptmodel.Script{Slides: []scriptmodel.Slide{
+		{ID: "stale", Narration: "Lời"},
+		{ID: "tidy", Narration: "\nDòng một  \r\nDòng hai\t\n\n"},
+	}}
+	if n := PendingVoices(dir, s); n != 1 {
+		t.Fatalf("pending %d, want 1 (only stale)", n)
+	}
+}
+
 func TestReportAndStarts(t *testing.T) {
 	r, err := ReadReport("testdata/report.json")
 	if err != nil {
@@ -194,10 +219,13 @@ func (failClaude) Run(_ context.Context, c runner.Cmd, _ func(string)) (runner.R
 
 func TestDoctorReportsFailure(t *testing.T) {
 	checks := Doctor(context.Background(), st, failClaude{})
-	if len(checks) != 4 {
+	if len(checks) != 5 {
 		t.Fatalf("%d checks", len(checks))
 	}
 	for _, c := range checks {
+		if strings.Contains(c.Name, "artwork --dir") {
+			continue // see TestDoctorArtworkDir
+		}
 		isClaude := strings.Contains(strings.ToLower(c.Name), "claude")
 		if isClaude && (c.OK || !strings.HasPrefix(c.Detail, "Không chạy được")) {
 			t.Fatalf("claude check %+v", c)
@@ -205,5 +233,83 @@ func TestDoctorReportsFailure(t *testing.T) {
 		if !isClaude && (!c.OK || c.Detail != "ok 1.0") {
 			t.Fatalf("check %+v", c)
 		}
+	}
+}
+
+func TestShotErrorsKeepsCharacterRules(t *testing.T) {
+	out := strings.Join([]string{
+		"0 errors, 2 warnings",
+		`ERROR s.json › slides[2].moves[0]: moves of "camera" in shot "x" overlap on scale, x, y: starts at 1s and 2s`,
+		`ERROR s.json › slides[5].moves[0]: character actor "le_loi" reaches the head of "tuong_3" while it moves`,
+		`ERROR s.json › slides[6].moves[1]: character actor "a" overlaps the title during shot "x" (union box …)`,
+		`ERROR s.json › slides[7].moves[0]: character actor "b" stands in a formation: it cannot move`,
+		"4 errors, 0 warnings",
+	}, "\n")
+	got := ShotErrors(out)
+	if len(got) != 3 || !strings.Contains(got[0], "reaches the head") {
+		t.Fatalf("%q", got)
+	}
+	if !ShotCheckStarted("history-shorts-preview-abc123") || ShotCheckStarted("history-shorts-living-1") {
+		t.Fatal("ShotCheckStarted")
+	}
+}
+
+func TestArtworkCmds(t *testing.T) {
+	c := ArtworkCheckCmd(st, "/w/v/artwork/.tmp", "ngai")
+	want := []string{"-m", "history_shorts", "artwork", "check", "--dir", "/w/v/artwork/.tmp", "--name", "ngai"}
+	if c.Name != st.VideoPython || c.Dir != "/r/v" || !reflect.DeepEqual(c.Args, want) {
+		t.Fatalf("%+v", c)
+	}
+	p := ArtworkPreviewCmd(st, "/w/a", "ngai", "/w/a/ngai.png")
+	want = []string{"-m", "history_shorts", "artwork", "preview", "--dir", "/w/a", "--name", "ngai", "--out", "/w/a/ngai.png", "--phases", "1"}
+	if !reflect.DeepEqual(p.Args, want) || len(p.Env) == 0 {
+		t.Fatalf("%+v", p)
+	}
+}
+
+func TestParseArtworkCheck(t *testing.T) {
+	ok, errs := ParseArtworkCheck("ngai: ok\n", "ngai")
+	if !ok || len(errs) != 0 {
+		t.Fatalf("ok: %v %v", ok, errs)
+	}
+	ok, errs = ParseArtworkCheck("ERROR artwork/ngai.json › parts[0].fill.color: unknown palette key 'x'\nERROR artwork/ngai.json › parts[1].d: bad\n", "ngai")
+	if ok || len(errs) != 2 || errs[0] != "artwork/ngai.json › parts[0].fill.color: unknown palette key 'x'" {
+		t.Fatalf("errors: %v %q", ok, errs)
+	}
+	ok, errs = ParseArtworkCheck("ERROR unknown artwork 'ngai' (in /w/a)\n", "ngai")
+	if ok || len(errs) != 1 || !strings.HasPrefix(errs[0], "unknown artwork") {
+		t.Fatalf("unknown: %v %q", ok, errs)
+	}
+	if ok, _ := ParseArtworkCheck("other: ok\n", "ngai"); ok {
+		t.Fatal("ok for another name")
+	}
+}
+
+type helpRunner struct{ help string }
+
+func (h helpRunner) Run(_ context.Context, c runner.Cmd, _ func(string)) (runner.Result, error) {
+	if len(c.Args) >= 4 && c.Args[2] == "artwork" {
+		return runner.Result{Output: h.help}, nil
+	}
+	return runner.Result{Output: "ok 1.0\n"}, nil
+}
+
+func TestDoctorArtworkDir(t *testing.T) {
+	find := func(cs []Check) Check {
+		for _, c := range cs {
+			if strings.Contains(c.Name, "artwork --dir") {
+				return c
+			}
+		}
+		t.Fatal("no artwork check")
+		return Check{}
+	}
+	good := find(Doctor(context.Background(), st, helpRunner{"usage: check [--name NAME] [--dir DIR]\n"}))
+	if !good.OK {
+		t.Fatalf("%+v", good)
+	}
+	bad := find(Doctor(context.Background(), st, helpRunner{"usage: check [--name NAME]\n"}))
+	if bad.OK || bad.Detail != "make-video-free chưa hỗ trợ hình riêng cho từng video (cần gộp M14 vào develop)" {
+		t.Fatalf("%+v", bad)
 	}
 }

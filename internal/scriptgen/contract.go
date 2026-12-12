@@ -3,11 +3,15 @@
 package scriptgen
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
+
+	"clip-publisher/internal/artgen"
 )
 
 // section returns the text from the line starting with `start` up to (not incl.) the next line
@@ -45,9 +49,12 @@ func LoadContract(videoRepo string) (string, error) {
 	return data + "\n\n" + appA, nil
 }
 
-// examplePaths are the scripts shown to Claude, relative to make-video-free. The last one is the
-// warrior-kit fixture: no example video uses the male roles yet, so it shows their syntax.
+// examplePaths are the scripts shown to Claude, relative to make-video-free. co_loa is the schema
+// 2.6 pilot (animated shots, moves, camera, transitions), the shape new scripts should take; the
+// older examples show scenes and the female roles. The warrior-kit fixture shows the male roles'
+// syntax, since no example video uses them yet.
 var examplePaths = []string{
+	filepath.Join("examples", "co_loa", "script.json"),
 	filepath.Join("examples", "hai_ba_trung", "script.json"),
 	filepath.Join("examples", "vuong_trieu_nu", "script.json"),
 	filepath.Join("tests", "data", "warrior_script.json"),
@@ -66,4 +73,33 @@ func LoadExamples(videoRepo string) ([]string, error) {
 		return nil, errors.New("không tìm thấy script mẫu trong make-video-free/examples")
 	}
 	return out, nil
+}
+
+// LoadArtworkCatalog lists the theme's artwork library, one "name — title — description" per
+// line (read at run time; an empty library is "").
+func LoadArtworkCatalog(videoRepo string) (string, error) {
+	dir := artgen.LibraryDir(videoRepo)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return "", fmt.Errorf("không đọc được thư viện artwork: %w", err)
+	}
+	var lines []string
+	for _, e := range entries {
+		name, ok := strings.CutSuffix(e.Name(), ".json")
+		if e.IsDir() || !ok || !artgen.ValidName(name) {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		if err != nil {
+			continue
+		}
+		var f struct {
+			Title       string `json:"title"`
+			Description string `json:"description"`
+		}
+		_ = json.Unmarshal(b, &f)
+		lines = append(lines, name+" — "+f.Title+" — "+f.Description)
+	}
+	sort.Strings(lines)
+	return strings.Join(lines, "\n"), nil
 }

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -18,16 +19,29 @@ type Slide struct {
 	Narration    string
 	Claim        bool
 	SceneSummary string
-	Raw          json.RawMessage
+	// Shot is the id of the animated shot (schema 2.6+) the slide belongs to: its "shot" field, or
+	// "_<slide id>" for a 2.6 slide without one (its own one-slide shot). Empty before 2.6.
+	Shot    string
+	Effects Effects
+	Raw     json.RawMessage
+}
+
+// Shot is one entry of the top-level "shots" object (schema 2.6+), in file order.
+type Shot struct {
+	ID  string
+	Raw json.RawMessage
 }
 
 // Script is a parsed script.json.
 type Script struct {
-	Title   string
-	Sources []string
-	Slides  []Slide
-	top     *object
-	slides  []*object
+	SchemaVersion string
+	Title         string
+	Sources       []string
+	Slides        []Slide
+	Shots         []Shot
+	top           *object
+	slides        []*object
+	raw           []byte // the bytes Parse read
 }
 
 type slideFields struct {
@@ -36,12 +50,36 @@ type slideFields struct {
 	Subtitle  string `json:"subtitle"`
 	Narration string `json:"narration"`
 	Claim     bool   `json:"claim"`
-	Scene     *struct {
-		Template string `json:"template"`
-		Layers   []struct {
+	Shot      string `json:"shot"`
+	Scene     *scene `json:"scene"`
+}
+
+type scene struct {
+	Template string `json:"template"`
+	Layers   []struct {
+		Type string `json:"type"`
+	} `json:"layers"`
+}
+
+// shotFields is the part of a top-level "shots" entry the app summarises.
+type shotFields struct {
+	Scene  *scene `json:"scene"`
+	Actors []struct {
+		Layer struct {
 			Type string `json:"type"`
-		} `json:"layers"`
-	} `json:"scene"`
+		} `json:"layer"`
+	} `json:"actors"`
+}
+
+// HasShots reports whether a schema_version such as "2.6" or "2.10" has animated shots (>= 2.6).
+func HasShots(version string) bool {
+	major, minor, _ := strings.Cut(version, ".")
+	ma, err1 := strconv.Atoi(major)
+	mi, err2 := strconv.Atoi(minor)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	return ma > 2 || (ma == 2 && mi >= 6)
 }
 
 // Parse reads a script.json.
@@ -50,7 +88,24 @@ func Parse(data []byte) (*Script, error) {
 	if err != nil {
 		return nil, fmt.Errorf("script.json không hợp lệ: %w", err)
 	}
-	s := &Script{top: top}
+	s := &Script{top: top, raw: append([]byte(nil), data...)}
+	if raw, ok := top.vals["schema_version"]; ok {
+		_ = json.Unmarshal(raw, &s.SchemaVersion)
+	}
+	shots := map[string]shotFields{}
+	if raw, ok := top.vals["shots"]; ok {
+		if err := json.Unmarshal(raw, &shots); err != nil {
+			return nil, fmt.Errorf("shots: %w", err)
+		}
+		ordered, err := parseObject(raw)
+		if err != nil {
+			return nil, fmt.Errorf("shots: %w", err)
+		}
+		for _, k := range ordered.keys {
+			s.Shots = append(s.Shots, Shot{ID: k, Raw: ordered.vals[k]})
+		}
+	}
+	animated := HasShots(s.SchemaVersion)
 	if raw, ok := top.vals["title"]; ok {
 		_ = json.Unmarshal(raw, &s.Title)
 	}
@@ -86,29 +141,86 @@ func Parse(data []byte) (*Script, error) {
 			return nil, fmt.Errorf("slides[%d]: %w", i, err)
 		}
 		s.slides = append(s.slides, obj)
-		s.Slides = append(s.Slides, Slide{
+		sl := Slide{
 			ID: f.ID, Title: f.Title, Subtitle: f.Subtitle, Narration: f.Narration, Claim: f.Claim,
-			SceneSummary: sceneSummary(f), Raw: rs,
-		})
+			SceneSummary: sceneSummary(f.Scene), Effects: parseEffects(rs), Raw: rs,
+		}
+		if animated {
+			sl.Shot = f.Shot
+			if sl.Shot == "" {
+				sl.Shot = "_" + f.ID
+			}
+		}
+		if f.Shot != "" {
+			sl.SceneSummary = shotSummary(f.Shot, shots)
+		}
+		s.Slides = append(s.Slides, sl)
 	}
 	return s, nil
 }
 
-func sceneSummary(f slideFields) string {
-	if f.Scene == nil {
-		return ""
+func sceneSummary(sc *scene) string {
+	return summarise(sc, nil)
+}
+
+// summarise describes a scene plus any extra layer types (a shot's actors).
+func summarise(sc *scene, extra []string) string {
+	if sc != nil && sc.Template != "" {
+		return "template: " + sc.Template
 	}
-	if f.Scene.Template != "" {
-		return "template: " + f.Scene.Template
+	var types []string
+	if sc != nil {
+		for _, l := range sc.Layers {
+			types = append(types, l.Type)
+		}
 	}
-	types := make([]string, 0, len(f.Scene.Layers))
-	for _, l := range f.Scene.Layers {
-		types = append(types, l.Type)
-	}
+	types = append(types, extra...)
 	if len(types) == 0 {
 		return ""
 	}
-	return "layers: " + strings.Join(types, ", ")
+	return "layers: " + countTypes(types)
+}
+
+// countTypes joins layer types in first-seen order, folding repeats: "artwork ×3, crossbow".
+func countTypes(types []string) string {
+	var order []string
+	n := map[string]int{}
+	for _, t := range types {
+		if n[t] == 0 {
+			order = append(order, t)
+		}
+		n[t]++
+	}
+	parts := make([]string, len(order))
+	for i, t := range order {
+		parts[i] = t
+		if n[t] > 1 {
+			parts[i] = fmt.Sprintf("%s ×%d", t, n[t])
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+// shotSummary describes a slide that belongs to shot id: "shot: id · layers: …".
+func shotSummary(id string, shots map[string]shotFields) string {
+	sh, ok := shots[id]
+	if !ok {
+		return "shot: " + id
+	}
+	var extra []string
+	for _, a := range sh.Actors {
+		extra = append(extra, a.Layer.Type)
+	}
+	if rest := summarise(sh.Scene, extra); rest != "" {
+		return "shot: " + id + " · " + rest
+	}
+	return "shot: " + id
+}
+
+// Has reports whether the script has a slide with this id.
+func (s *Script) Has(id string) bool {
+	_, err := s.index(id)
+	return err == nil
 }
 
 func (s *Script) index(id string) (int, error) {
@@ -121,6 +233,11 @@ func (s *Script) index(id string) (int, error) {
 }
 
 func (s *Script) render(slides []*object) ([]byte, error) {
+	return s.renderWith(s.top, slides)
+}
+
+// renderWith serialises base with its "slides" replaced by slides.
+func (s *Script) renderWith(base *object, slides []*object) ([]byte, error) {
 	list := make([]json.RawMessage, len(slides))
 	for i, o := range slides {
 		b, err := o.MarshalJSON()
@@ -129,10 +246,7 @@ func (s *Script) render(slides []*object) ([]byte, error) {
 		}
 		list[i] = b
 	}
-	top := &object{keys: s.top.keys, vals: map[string]json.RawMessage{}}
-	for k, v := range s.top.vals {
-		top.vals[k] = v
-	}
+	top := copyObject(base)
 	if err := top.set("slides", list); err != nil {
 		return nil, err
 	}
@@ -174,6 +288,82 @@ func (s *Script) WithSlideText(id, title, subtitle, narration string) ([]byte, e
 	return s.render(slides)
 }
 
+func copyObject(o *object) *object {
+	c := &object{keys: append([]string(nil), o.keys...), vals: map[string]json.RawMessage{}}
+	for k, v := range o.vals {
+		c.vals[k] = v
+	}
+	return c
+}
+
+// WithSlideSource appends credit to the top-level sources (once) and, if the slide has no
+// source yet, marks it as a claim citing that entry. Existing sources and other slides are kept.
+func (s *Script) WithSlideSource(id, credit string) ([]byte, error) {
+	i, err := s.index(id)
+	if err != nil {
+		return nil, err
+	}
+	var items []json.RawMessage
+	if raw, ok := s.top.vals["sources"]; ok {
+		if err := json.Unmarshal(raw, &items); err != nil {
+			return nil, fmt.Errorf("sources: %w", err)
+		}
+	}
+	idx := -1
+	for k, src := range s.Sources {
+		if src == credit {
+			idx = k
+			break
+		}
+	}
+	if idx < 0 {
+		b, err := json.Marshal(credit)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, b)
+		idx = len(items) - 1
+	}
+	top := copyObject(s.top)
+	if err := top.set("sources", items); err != nil {
+		return nil, err
+	}
+	slides := copySlides(s.slides)
+	if err := citeSource(slides[i], idx); err != nil {
+		return nil, err
+	}
+	return s.renderWith(top, slides)
+}
+
+// citeSource makes slide o cite sources[idx] too: a missing source becomes claim + source=idx, an
+// existing integer or array source gains idx (a scene may cite several sources).
+func citeSource(o *object, idx int) error {
+	raw, has := o.vals["source"]
+	if !has || string(raw) == "null" {
+		if err := o.set("claim", true); err != nil {
+			return err
+		}
+		return o.set("source", idx)
+	}
+	var one int
+	if json.Unmarshal(raw, &one) == nil {
+		if one == idx {
+			return nil
+		}
+		return o.set("source", []int{one, idx})
+	}
+	var many []int
+	if err := json.Unmarshal(raw, &many); err != nil {
+		return fmt.Errorf("source của cảnh không hợp lệ: %w", err)
+	}
+	for _, v := range many {
+		if v == idx {
+			return nil
+		}
+	}
+	return o.set("source", append(many, idx))
+}
+
 // WithSlideRaw returns the full script JSON with one slide object replaced by raw.
 func (s *Script) WithSlideRaw(id string, raw []byte) ([]byte, error) {
 	i, err := s.index(id)
@@ -194,6 +384,34 @@ func (s *Script) WithSlideRaw(id string, raw []byte) ([]byte, error) {
 	slides := copySlides(s.slides)
 	slides[i] = obj
 	return s.render(slides)
+}
+
+// WithShotRaw returns the full script JSON with the top-level shot id replaced by raw.
+// The other shots keep their content and order.
+func (s *Script) WithShotRaw(id string, raw []byte) ([]byte, error) {
+	shots, err := parseObject(s.top.vals["shots"])
+	if err != nil {
+		return nil, fmt.Errorf("script không có cảnh quay (shots): %w", err)
+	}
+	if _, ok := shots.vals[id]; !ok {
+		return nil, fmt.Errorf("không có cảnh quay %q", id)
+	}
+	obj, err := parseObject(bytes.TrimSpace(raw))
+	if err != nil {
+		return nil, fmt.Errorf("JSON của cảnh quay phải là một object: %w", err)
+	}
+	b, err := obj.MarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	shots.vals[id] = b
+	top := copyObject(s.top)
+	sb, err := shots.MarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	top.vals["shots"] = sb
+	return s.renderWith(top, s.slides)
 }
 
 // NeedsCheck reports whether text carries an unverified-fact marker such as

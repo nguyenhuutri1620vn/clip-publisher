@@ -3,6 +3,7 @@ package service
 import (
 	"time"
 
+	"clip-publisher/internal/photos"
 	"clip-publisher/internal/pipeline"
 	"clip-publisher/internal/scriptmodel"
 	"clip-publisher/internal/workspace"
@@ -50,23 +51,47 @@ type VideoSummary struct {
 	ThumbURL     string  `json:"thumbUrl"`
 	QueuePos     int     `json:"queuePos"` // -1 = not queued, 0 = running, n = waiting
 	Location     string  `json:"location"` // folder that "Xoá" moves to the Trash ("" = nothing on disk)
+	Cleaned      bool    `json:"cleaned"`  // heavy files cleaned up; render again to get the video back
 }
 
 // SlideDTO is one slide card.
 type SlideDTO struct {
-	ID           string  `json:"id"`
-	Title        string  `json:"title"`
-	Subtitle     string  `json:"subtitle"`
-	Narration    string  `json:"narration"`
-	SceneSummary string  `json:"sceneSummary"`
-	Note         string  `json:"note"`
-	TimeHint     string  `json:"timeHint"`
-	Claim        bool    `json:"claim"`
-	NeedsCheck   bool    `json:"needsCheck"`
-	EstSeconds   float64 `json:"estSeconds"`
-	PreviewURL   string  `json:"previewUrl"`
-	StartSec     float64 `json:"startSec"`
-	RawJSON      string  `json:"rawJson"`
+	ID           string              `json:"id"`
+	Title        string              `json:"title"`
+	Subtitle     string              `json:"subtitle"`
+	Narration    string              `json:"narration"`
+	SceneSummary string              `json:"sceneSummary"`
+	Note         string              `json:"note"`
+	TimeHint     string              `json:"timeHint"`
+	Claim        bool                `json:"claim"`
+	NeedsCheck   bool                `json:"needsCheck"`
+	EstSeconds   float64             `json:"estSeconds"`
+	PreviewURL   string              `json:"previewUrl"`
+	PreviewShot  string              `json:"previewShot"` // set when PreviewURL is a 2.6 shot contact sheet
+	StartSec     float64             `json:"startSec"`
+	RawJSON      string              `json:"rawJson"`
+	Shot         string              `json:"shot"`     // top-level shot id (schema 2.6+), "" when the slide has none
+	PhotoURL     string              `json:"photoUrl"` // the photo shown in the slide's scene, "" when none
+	PhotoQueries []string            `json:"photoQueries"`
+	Photos       []photos.Ref        `json:"photos"`
+	Effects      scriptmodel.Effects `json:"effects"`
+	HasVoice     bool                `json:"hasVoice"` // a recorded voice exists (Xoá giọng đọc can delete it)
+	Artwork      []ArtworkDTO        `json:"artwork"`
+}
+
+// ShotDTO is one top-level shot (schema 2.6+) and its JSON.
+type ShotDTO struct {
+	ID      string `json:"id"`
+	RawJSON string `json:"rawJson"`
+}
+
+// ArtworkDTO is one of the video's own drawings shown on a slide card.
+type ArtworkDTO struct {
+	Name       string `json:"name"`
+	Title      string `json:"title"`
+	PreviewURL string `json:"previewUrl"`
+	Failed     bool   `json:"failed"`
+	Reason     string `json:"reason"`
 }
 
 // VersionDTO is one script version.
@@ -87,6 +112,7 @@ type RenderDTO struct {
 	Error     string  `json:"error"`
 	Seconds   float64 `json:"seconds"`
 	StartedAt string  `json:"startedAt"`
+	Missing   bool    `json:"missing"` // finished, but its mp4 is gone (cleaned up)
 }
 
 // SourceDTO is one citation.
@@ -103,6 +129,7 @@ type VideoDetail struct {
 	CurrentVersion int                       `json:"currentVersion"`
 	Versions       []VersionDTO              `json:"versions"`
 	Slides         []SlideDTO                `json:"slides"`
+	Shots          []ShotDTO                 `json:"shots"`
 	Sources        []SourceDTO               `json:"sources"`
 	Warnings       []scriptmodel.Warning     `json:"warnings"`
 	Changes        []scriptmodel.SlideChange `json:"changes"`

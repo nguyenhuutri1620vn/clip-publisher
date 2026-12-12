@@ -17,6 +17,7 @@ export default function VideoView({id, onGone, onDelete}: {id: number; onGone: (
   const [err, setErr] = useState('');
   const [menu, setMenu] = useState(false);
   const [currentSlide, setCurrentSlide] = useState<string | null>(null);
+  const [tracks, setTracks] = useState<string[]>([]);
   const seekRef = useRef<(sec: number) => void>(() => {});
 
   const load = useCallback(() => {
@@ -26,6 +27,10 @@ export default function VideoView({id, onGone, onDelete}: {id: number; onGone: (
       if (v.logTail?.length) setLog(v.logTail);
     }).catch(e => setErr(errText(e)));
   }, [id]);
+
+  useEffect(() => {
+    api.ListMusic().then(m => setTracks(m ?? [])).catch(() => setTracks([]));
+  }, []);
 
   useEffect(() => {
     load();
@@ -41,8 +46,9 @@ export default function VideoView({id, onGone, onDelete}: {id: number; onGone: (
 
   const v = d.video;
   const act = (p: Promise<unknown>) => p.then(() => setErr('')).catch(e => setErr(errText(e)));
-  const busy = v.status === 'RENDERING' || v.status === 'GENERATING_SCRIPT';
-  const doneRenders = d.renders.filter(r => r.kind === 'render' && r.state === 'DONE');
+  const writing = v.status === 'GENERATING_SCRIPT' || v.status === 'DRAWING_ARTWORK';
+  const busy = v.status === 'RENDERING' || writing;
+  const doneRenders = d.renders.filter(r => r.kind === 'render' && r.state === 'DONE' && !r.missing);
 
   return (
     <>
@@ -53,8 +59,21 @@ export default function VideoView({id, onGone, onDelete}: {id: number; onGone: (
             <StatusBadge status={v.status} queuePos={v.queuePos}/>
             {d.currentVersion > 0 && <span>Script v{d.currentVersion}</span>}
             {d.voice && <span>Giọng {d.voice}</span>}
-            <span>{d.music ? `Nhạc ${d.music}` : 'Không nhạc'}</span>
+            {v.editable ? (
+              <label title="Nhạc nền dùng cho lần render tiếp theo; các bản render cũ giữ nguyên">
+                Nhạc{' '}
+                <select value={d.music} disabled={busy}
+                        onChange={e => act(api.SetMusic(id, e.target.value))}>
+                  <option value="">Không nhạc</option>
+                  {d.music && !tracks.includes(d.music) && <option value={d.music}>{d.music}</option>}
+                  {tracks.map(m => <option key={m} value={m}>{m}</option>)}
+                </select>
+              </label>
+            ) : (
+              <span>{d.music ? `Nhạc ${d.music}` : 'Không nhạc'}</span>
+            )}
             {!v.editable && <span className="tag">Chỉ xem</span>}
+            {v.cleaned && <span className="tag">Đã dọn</span>}
           </div>
         </div>
         <div className="actions">
@@ -81,10 +100,10 @@ export default function VideoView({id, onGone, onDelete}: {id: number; onGone: (
               <div style={{marginTop: 8}}><button onClick={() => act(api.Retry(id))}>Thử lại</button></div>
             </div>
           )}
-          {v.status === 'GENERATING_SCRIPT' && <RenderProgress kind="claude" progress={progress} log={[]}/>}
+          {writing && <RenderProgress kind="claude" progress={progress} log={[]} detail={v.status === 'DRAWING_ARTWORK' ? v.statusDetail || 'Đang vẽ hình' : ''}/>}
           {v.status === 'RENDERING' && <RenderProgress kind="render" progress={progress} log={log}/>}
-          {v.status !== 'RENDERING' && v.status !== 'GENERATING_SCRIPT' && (
-            <Player renders={doneRenders} slides={d.slides} currentVersion={d.currentVersion} poster={v.thumbUrl}
+          {v.status !== 'RENDERING' && !writing && (
+            <Player renders={doneRenders} slides={d.slides} currentVersion={d.currentVersion} poster={v.thumbUrl} cleaned={v.cleaned}
                     onSlide={setCurrentSlide} seekRef={seekRef}/>
           )}
           {v.status === 'FAILED' && log.length > 0 && (

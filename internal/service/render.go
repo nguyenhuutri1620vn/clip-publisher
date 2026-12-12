@@ -57,7 +57,7 @@ func (s *Service) addLog(id int64, line string) {
 	s.d.Emit("job:log", map[string]any{"videoId": id, "line": line})
 }
 
-// Preview draws the slide PNGs of the current version (PRD F4.3). Status is unchanged.
+// Preview draws the slide PNGs, or per-shot contact sheets for 2.6, of the current version (PRD F4.3). Status is unchanged.
 func (s *Service) Preview(videoID int64) error {
 	defer s.lockVideo(videoID)()
 	return s.preview(videoID)
@@ -131,6 +131,24 @@ func (s *Service) render(videoID int64) error {
 	}
 	set := s.d.Settings()
 	dir := s.videoDir(v)
+	voice, music := v.VoiceProfile, v.Music
+	rendered, err := s.hasDoneRender(videoID)
+	if err != nil {
+		return err
+	}
+	if rendered {
+		// A re-render follows the current default voice. Music stays per video: the picker in the
+		// video header (SetMusic) chooses it.
+		voice = set.DefaultVoice
+		if voice != v.VoiceProfile {
+			if err := dropVoiceCache(workspace.VoiceDir(dir)); err != nil {
+				return err
+			}
+		}
+		if err := s.d.Store.SetVoiceMusic(videoID, voice, music); err != nil {
+			return err
+		}
+	}
 	r := store.Render{VideoID: videoID, Version: v.CurrentVersion, Kind: "render", State: "RUNNING"}
 	if err := s.d.Store.AddRender(&r); err != nil {
 		return err
@@ -161,7 +179,7 @@ func (s *Service) render(videoID int64) error {
 		s.mu.Unlock()
 		s.emitProgress(videoID)
 		s.changed(videoID)
-		s.renderJob(ctx, videoID, v.Title, r, job, ver.ScriptPath, voiceDir, v.VoiceProfile, v.Music, set, p)
+		s.renderJob(ctx, videoID, v.Title, r, job, ver.ScriptPath, voiceDir, voice, music, set, p)
 		s.clearProgress(videoID)
 		s.changed(videoID)
 		return nil
@@ -223,8 +241,40 @@ func (s *Service) renderJob(ctx context.Context, videoID int64, title string, r 
 		_ = s.d.Store.FinishRender(r.ID, "DONE", "", secs)
 		_ = s.d.Store.SetJobState(job.ID, "DONE", "")
 		_ = s.d.Store.SetStatus(videoID, store.StatusReady, "")
+		_ = s.d.Store.SetCleaned(videoID, time.Time{}) // it has a playable video again
 		s.d.Notify("Video đã render xong", title)
 	}
+}
+
+// hasDoneRender reports whether the video already has a finished full render (so this one is a re-render).
+func (s *Service) hasDoneRender(videoID int64) (bool, error) {
+	rs, err := s.d.Store.ListRenders(videoID)
+	if err != nil {
+		return false, err
+	}
+	for _, r := range rs {
+		if r.Kind == "render" && r.State == "DONE" {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// dropVoiceCache removes recorded narration so the next render re-records it with the new voice.
+// The pipeline only re-records a voice whose text changed, so a voice change needs this.
+func dropVoiceCache(voiceDir string) error {
+	for _, ext := range []string{"*.wav", "*.flac"} {
+		files, err := filepath.Glob(filepath.Join(voiceDir, ext))
+		if err != nil {
+			return err
+		}
+		for _, f := range files {
+			if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // lastMeaningful prefers the last ERROR line, else the last line.

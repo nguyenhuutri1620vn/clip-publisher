@@ -118,6 +118,25 @@ func (s *Service) EditSlideRaw(videoID int64, slideID, raw string) error {
 	return s.saveManual(v, out, "manual", "Sửa JSON cảnh "+slideID)
 }
 
+// EditShotRaw replaces one top-level shot's JSON (schema 2.6+): where the characters stand, the
+// scene layers, the camera. Slides are edited with EditSlideRaw.
+func (s *Service) EditShotRaw(videoID int64, shotID, raw string) error {
+	defer s.lockVideo(videoID)()
+	v, err := s.editable(videoID)
+	if err != nil {
+		return err
+	}
+	_, sc, _, err := s.current(v)
+	if err != nil {
+		return err
+	}
+	out, err := sc.WithShotRaw(shotID, []byte(raw))
+	if err != nil {
+		return err
+	}
+	return s.saveManual(v, out, "manual", "Sửa JSON cảnh quay "+shotID)
+}
+
 // RestoreVersion makes a new version with the content of version n (PRD F6.4).
 func (s *Service) RestoreVersion(videoID int64, n int) error {
 	defer s.lockVideo(videoID)()

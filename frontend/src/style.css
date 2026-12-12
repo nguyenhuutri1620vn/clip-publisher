@@ -96,7 +96,7 @@ button.danger { color: var(--red); }
 button.link { background: none; border: none; box-shadow: none; padding: 0; color: var(--accent); }
 button.link:disabled { color: var(--label-3); }
 
-textarea, input[type="text"], select {
+textarea, input[type="text"], input[type="number"], select {
   background: var(--field-bg);
   border: 0.5px solid var(--control-border);
   border-radius: var(--r-sm);
@@ -163,7 +163,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .badge.READY::before { background: var(--green); }
 .badge.FAILED { color: var(--red); }
 .badge.FAILED::before { background: var(--red); }
-.badge.RENDERING::before, .badge.GENERATING_SCRIPT::before { background: var(--orange); animation: pulse 1.4s ease-in-out infinite; }
+.badge.RENDERING::before, .badge.GENERATING_SCRIPT::before, .badge.DRAWING_ARTWORK::before { background: var(--orange); animation: pulse 1.4s ease-in-out infinite; }
 .badge.SCRIPT_REVIEW::before { background: var(--accent); }
 .tag { font-size: 10px; border-radius: 4px; padding: 0 5px; background: var(--segment-bg); color: var(--label-2); }
 
@@ -241,6 +241,10 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .note.warn::before { content: ""; }
 .slide-png { width: 72px; aspect-ratio: 9/16; border-radius: 5px; object-fit: cover; background: #000;
   box-shadow: 0 0 0 0.5px var(--separator); }
+.slide-png.sheet { aspect-ratio: auto; object-fit: contain; align-self: start; cursor: zoom-in; }
+.slide-sheet-full { grid-column: 1 / -1; width: 100%; border-radius: var(--r-md); background: #000; cursor: zoom-out; }
+.shot-card { margin: 14px -12px 0; padding: 4px 12px 8px; border-radius: var(--r-md); background: var(--card); }
+.shot-card .grow { flex: 1; }
 .slide-edit { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .slide-edit textarea { min-height: 64px; resize: vertical; }
 .slide-edit textarea.json { font: 11px/1.5 var(--mono); min-height: 220px; }
@@ -323,3 +327,46 @@ button.destructive { background: var(--red); color: #fff; border-color: transpar
 
 /* row context menu */
 .ctx-menu { position: fixed; z-index: 40; right: auto; width: max-content; }
+
+/* Photo search on a slide card */
+.photo-panel { margin-top: 10px; padding: 10px; border-radius: var(--r-sm); background: var(--card); }
+.photo-search { display: flex; gap: 8px; }
+.photo-search input { flex: 1; }
+.photo-hints { margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.photo-grid { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.photo-card { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.photo-card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-sm); }
+.slide-credit { margin-top: 4px; }
+
+.slide-photo { display: flex; gap: 10px; align-items: center; margin-top: 8px; padding: 8px;
+  border: 0.5px solid var(--separator); border-radius: 6px; }
+.slide-photo img { width: 72px; height: 72px; object-fit: cover; border-radius: 4px; flex: none; }
+.slide-photo .grow { flex: 1; min-width: 0; }
+/* Effects panel on a slide card */
+.effects-panel { margin-top: 8px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--card);
+  display: flex; flex-direction: column; gap: 10px; }
+.effects-group { display: flex; flex-direction: column; gap: 6px; }
+.check-row { display: flex; gap: 6px; align-items: center; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+.chip.on { background: var(--accent); color: #fff; }
+.cue-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.cue-row input[type="number"] { width: 58px; margin: 0 4px; }
+.note .fix { margin-left: 8px; }
+button.link.danger { color: var(--red); }
+
+/* Voice / music picker with its "Nghe thử" button */
+.picker { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.picker select { flex: 1; min-width: 0; }
+.preview { display: inline-flex; gap: 8px; align-items: center; white-space: nowrap; }
+.error-text { color: var(--red); }
+
+/* Own image and drawn artwork on a slide card */
+.own-image { margin-top: 8px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.own-image input { flex: 1; min-width: 140px; }
+.art-strip { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+.art-item { margin: 0; width: 132px; display: flex; flex-direction: column; gap: 4px; }
+.art-item img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #1a0d08; border-radius: var(--r-sm); }
+.art-noimg { width: 100%; aspect-ratio: 1; display: grid; place-items: center; border: 1px dashed var(--line, #ccc); border-radius: var(--r-sm); text-align: center; }
+.art-redraw { display: flex; flex-direction: column; gap: 4px; }
+.art-failed { flex-basis: 100%; }

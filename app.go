@@ -16,8 +16,10 @@ import (
 	"clip-publisher/internal/config"
 	"clip-publisher/internal/media"
 	"clip-publisher/internal/notify"
+	"clip-publisher/internal/photos"
 	"clip-publisher/internal/pipeline"
 	"clip-publisher/internal/runner"
+	"clip-publisher/internal/scriptmodel"
 	"clip-publisher/internal/service"
 	"clip-publisher/internal/store"
 	"clip-publisher/internal/workspace"
@@ -50,12 +52,30 @@ func (a *App) mediaMiddleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		// Preview of a listed voice sample or music track (the "Nghe thử" buttons).
+		if name, ok := strings.CutPrefix(r.URL.Path, "/media/voice/"); ok {
+			a.servePreview(w, r, name, config.VoiceSample)
+			return
+		}
+		if name, ok := strings.CutPrefix(r.URL.Path, "/media/music/"); ok {
+			a.servePreview(w, r, name, config.MusicFile)
+			return
+		}
 		if a.svc == nil {
 			http.NotFound(w, r)
 			return
 		}
 		media.Handler(a.svc).ServeHTTP(w, r)
 	})
+}
+
+func (a *App) servePreview(w http.ResponseWriter, r *http.Request, name string, resolve func(config.Settings, string) (string, error)) {
+	file, err := resolve(a.getSettings(), name)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	media.ServeFile(w, r, file)
 }
 
 func (a *App) startup(ctx context.Context) {
@@ -92,6 +112,7 @@ func (a *App) startup(ctx context.Context) {
 		return
 	}
 	go func() {
+		a.svc.AutoCleanup()
 		if _, err := a.svc.Import(); err != nil {
 			runtime.LogErrorf(ctx, "import: %v", err)
 		}
@@ -180,8 +201,87 @@ func (a *App) EditSlideRaw(id int64, slideID, raw string) error {
 	return a.call(func() error { return a.svc.EditSlideRaw(id, slideID, raw) })
 }
 
+func (a *App) EditShotRaw(id int64, shotID, raw string) error {
+	return a.call(func() error { return a.svc.EditShotRaw(id, shotID, raw) })
+}
+
 func (a *App) RestoreVersion(id int64, n int) error {
 	return a.call(func() error { return a.svc.RestoreVersion(id, n) })
+}
+
+// FindPhotos searches Wikimedia Commons for a slide's photo (licences checked in internal/photos).
+func (a *App) FindPhotos(id int64, query string) ([]photos.Candidate, error) {
+	var out []photos.Candidate
+	err := a.call(func() error {
+		var e error
+		out, e = a.svc.FindPhotos(id, query)
+		return e
+	})
+	return out, err
+}
+
+// PickPhoto downloads the chosen photo, cites it and puts it in the slide's scene.
+func (a *App) PickPhoto(id int64, slideID string, cand photos.Candidate) error {
+	return a.call(func() error { return a.svc.PickPhoto(id, slideID, cand) })
+}
+
+// RedrawArtwork has Claude draw one of the video's own artworks again, with optional feedback.
+func (a *App) RedrawArtwork(id int64, name, feedback string) error {
+	return a.call(func() error { return a.svc.RedrawArtwork(id, name, feedback) })
+}
+
+// RemovePhoto takes the photo out of a slide's scene and restores the drawn scene.
+func (a *App) RemovePhoto(id int64, slideID string) error {
+	return a.call(func() error { return a.svc.RemovePhoto(id, slideID) })
+}
+
+func (a *App) SetMusic(id int64, music string) error {
+	return a.call(func() error { return a.svc.SetMusic(id, music) })
+}
+
+// ClearVoice deletes the recorded voice of one slide ("" = every slide) so the next render records it again.
+func (a *App) ClearVoice(id int64, slideID string) error {
+	return a.call(func() error { return a.svc.ClearVoice(id, slideID) })
+}
+
+// EffectOptions lists the effects the video's script may use (read from make-video-free).
+func (a *App) EffectOptions(id int64) (pipeline.EffectOptions, error) {
+	var out pipeline.EffectOptions
+	err := a.call(func() error {
+		var e error
+		out, e = a.svc.EffectOptions(id)
+		return e
+	})
+	return out, err
+}
+
+// EditSlideEffects sets one slide's motion, transition, text fade, tone, particles and sounds.
+func (a *App) EditSlideEffects(id int64, slideID string, e scriptmodel.Effects) error {
+	return a.call(func() error { return a.svc.EditSlideEffects(id, slideID, e) })
+}
+
+// FixSlide applies the one-click fix a warning offers.
+func (a *App) FixSlide(id int64, slideID, fix string) error {
+	return a.call(func() error { return a.svc.FixSlide(id, slideID, fix) })
+}
+
+// ChooseOwnImage asks for a PNG/JPEG file and places it on a slide as a photo (credit required)
+// or an illustration. A cancelled dialog does nothing.
+func (a *App) ChooseOwnImage(id int64, slideID, kind, credit string) error {
+	if kind == "photo" && strings.TrimSpace(credit) == "" {
+		return errors.New("Ảnh thật cần ghi nguồn")
+	}
+	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Title:   "Chọn ảnh cho cảnh",
+		Filters: []runtime.FileFilter{{DisplayName: "Ảnh (PNG, JPEG)", Pattern: "*.png;*.jpg;*.jpeg"}},
+	})
+	if err != nil {
+		return err
+	}
+	if path == "" {
+		return nil
+	}
+	return a.call(func() error { return a.svc.UseOwnImage(id, slideID, path, kind, credit) })
 }
 
 func (a *App) Preview(id int64) error { return a.call(func() error { return a.svc.Preview(id) }) }
@@ -222,6 +322,22 @@ func (a *App) SaveSettings(s config.Settings) error {
 	a.settings = s
 	a.mu.Unlock()
 	return nil
+}
+
+// CleanupPreview counts the videos and bytes Cleanup(days) would free, deleting nothing.
+func (a *App) CleanupPreview(days int) (service.CleanupResult, error) {
+	if err := a.ready(); err != nil {
+		return service.CleanupResult{}, err
+	}
+	return a.svc.CleanupPreview(days)
+}
+
+// Cleanup permanently removes the regenerable heavy files of videos untouched for days.
+func (a *App) Cleanup(days int) (service.CleanupResult, error) {
+	if err := a.ready(); err != nil {
+		return service.CleanupResult{}, err
+	}
+	return a.svc.Cleanup(days)
 }
 
 func (a *App) ListVoices() ([]string, error) { return config.ListVoices(a.getSettings()) }

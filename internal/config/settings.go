@@ -3,8 +3,11 @@ package config
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -18,12 +21,46 @@ type Settings struct {
 	VideoPython  string `json:"video_python"`
 	VoiceBin     string `json:"voice_bin"`
 	ClaudeBin    string `json:"claude_bin"`
+	ClaudeModel  string `json:"claude_model"` // passed as `claude --model`; ClaudeModelCLI = the CLI's own default
 	Workspace    string `json:"workspace"`
 	DefaultVoice string `json:"default_voice"`
 	DefaultMusic string `json:"default_music"`
+	// CleanupDays: videos untouched for this many days get their heavy files removed.
+	CleanupDays int `json:"cleanup_days"`
+	// CleanupAuto runs that cleanup every time the app starts.
+	CleanupAuto bool `json:"cleanup_auto"`
+	// MusicVolume is the --music-volume passed to make_video.py (0 to 2; the tool's own default is 0.6).
+	MusicVolume float64 `json:"music_volume"`
+	// MaxNewArtwork caps the artwork Claude draws for one video (0 = draw nothing).
+	MaxNewArtwork int `json:"max_new_artwork"`
+	// ArtworkSelfReview lets Claude look at each drawing's preview once and fix it.
+	ArtworkSelfReview bool `json:"artwork_self_review"`
 }
 
+// DefaultCleanupDays is the cleanup age used when none is saved.
+const DefaultCleanupDays = 10
+
+// DefaultMusicVolume keeps background music under the narration.
+const DefaultMusicVolume = 0.25
+
+// DefaultMaxNewArtwork is the default cap on new artwork per video.
+const DefaultMaxNewArtwork = 8
+
 const settingsKey = "settings"
+
+// ClaudeModelCLI means "do not pass --model": Claude Code uses its own default model.
+const ClaudeModelCLI = "default"
+
+// ClaudeModels are the model choices offered in Settings, cheapest first.
+var ClaudeModels = []string{"haiku", "sonnet", "opus", ClaudeModelCLI}
+
+// ClaudeModelArgs returns the `--model` arguments for s (none for ClaudeModelCLI or empty).
+func ClaudeModelArgs(s Settings) []string {
+	if s.ClaudeModel == "" || s.ClaudeModel == ClaudeModelCLI {
+		return nil
+	}
+	return []string{"--model", s.ClaudeModel}
+}
 
 // Defaults returns the settings for a home directory.
 func Defaults(home string, lookPath func(string) (string, error)) Settings {
@@ -32,13 +69,18 @@ func Defaults(home string, lookPath func(string) (string, error)) Settings {
 	voice := filepath.Join(code, "make-voice-free")
 	claude := FindClaude(home, lookPath)
 	return Settings{
-		VideoRepo:    video,
-		VoiceRepo:    voice,
-		VideoPython:  filepath.Join(video, ".venv", "bin", "python"),
-		VoiceBin:     filepath.Join(voice, ".venv", "bin", "make-voice-free"),
-		ClaudeBin:    claude,
-		Workspace:    filepath.Join(home, "ClipPublisher"),
-		DefaultVoice: "narrator_mid",
+		VideoRepo:         video,
+		VoiceRepo:         voice,
+		VideoPython:       filepath.Join(video, ".venv", "bin", "python"),
+		VoiceBin:          filepath.Join(voice, ".venv", "bin", "make-voice-free"),
+		ClaudeBin:         claude,
+		ClaudeModel:       "haiku",
+		Workspace:         filepath.Join(home, "ClipPublisher"),
+		DefaultVoice:      "narrator_mid",
+		CleanupDays:       DefaultCleanupDays,
+		MusicVolume:       DefaultMusicVolume,
+		MaxNewArtwork:     DefaultMaxNewArtwork,
+		ArtworkSelfReview: true,
 	}
 }
 
@@ -89,9 +131,29 @@ func Load(st *store.Store, defaults Settings) (Settings, error) {
 	if saved.ClaudeBin != "claude" { // a bare name cannot be resolved under Finder's PATH
 		pick(&out.ClaudeBin, saved.ClaudeBin)
 	}
+	pick(&out.ClaudeModel, saved.ClaudeModel)
 	pick(&out.Workspace, saved.Workspace)
 	pick(&out.DefaultVoice, saved.DefaultVoice)
 	out.DefaultMusic = saved.DefaultMusic
+	if saved.CleanupDays > 0 {
+		out.CleanupDays = saved.CleanupDays
+	}
+	out.CleanupAuto = saved.CleanupAuto
+	if saved.MusicVolume > 0 { // 0 means "never saved" here; "no music" is the empty default_music
+		out.MusicVolume = saved.MusicVolume
+	}
+	// Keys added later: absent in an older saved file → keep the default.
+	var extra struct {
+		MaxNewArtwork     *int  `json:"max_new_artwork"`
+		ArtworkSelfReview *bool `json:"artwork_self_review"`
+	}
+	_ = json.Unmarshal([]byte(raw), &extra)
+	if extra.MaxNewArtwork != nil && *extra.MaxNewArtwork >= 0 {
+		out.MaxNewArtwork = *extra.MaxNewArtwork
+	}
+	if extra.ArtworkSelfReview != nil {
+		out.ArtworkSelfReview = *extra.ArtworkSelfReview
+	}
 	return out, nil
 }
 
@@ -122,23 +184,76 @@ func listFiles(dir string, keep func(name string) (string, bool)) ([]string, err
 	return out, nil
 }
 
-// ListVoices returns the voice profile names in make-voice-free/voices.
+// Voices and music come from two folders: the app's own <workspace>/voices and <workspace>/music
+// (the sibling repos are read-only, CLAUDE.md rule 1), then make-voice-free/voices and
+// make-video-free/music. On a name clash the workspace copy wins. A missing folder lists nothing.
+
+func voiceDirs(s Settings) []string {
+	return assetDirs(s.Workspace, "voices", filepath.Join(s.VoiceRepo, "voices"))
+}
+
+func musicDirs(s Settings) []string {
+	return assetDirs(s.Workspace, "music", filepath.Join(s.VideoRepo, "music"))
+}
+
+func assetDirs(workspace, sub, repoDir string) []string {
+	if workspace == "" {
+		return []string{repoDir}
+	}
+	return []string{filepath.Join(workspace, sub), repoDir}
+}
+
+// listUnion lists every dir (missing ones skipped) and returns the sorted, de-duplicated names.
+func listUnion(dirs []string, keep func(name string) (string, bool)) ([]string, error) {
+	seen := map[string]bool{}
+	out := []string{}
+	for _, d := range dirs {
+		names, err := listFiles(d, keep)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, n := range names {
+			if !seen[n] {
+				seen[n] = true
+				out = append(out, n)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+// firstExisting returns dir/file in the first dir that has it, else in the last dir.
+func firstExisting(dirs []string, file string) string {
+	for _, d := range dirs {
+		p := filepath.Join(d, file)
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
+	}
+	return filepath.Join(dirs[len(dirs)-1], file)
+}
+
+// ListVoices returns the voice profile names (workspace voices + make-voice-free/voices).
 func ListVoices(s Settings) ([]string, error) {
-	return listFiles(filepath.Join(s.VoiceRepo, "voices"), func(n string) (string, bool) {
+	return listUnion(voiceDirs(s), func(n string) (string, bool) {
 		return strings.TrimSuffix(n, ".json"), strings.HasSuffix(n, ".json")
 	})
 }
 
 // VoiceProfilePath is the JSON profile file of a voice name.
 func VoiceProfilePath(s Settings, name string) string {
-	return filepath.Join(s.VoiceRepo, "voices", name+".json")
+	return firstExisting(voiceDirs(s), name+".json")
 }
 
 var musicExt = map[string]bool{".mp3": true, ".wav": true, ".m4a": true, ".flac": true}
 
-// ListMusic returns the music file names in make-video-free/music.
+// ListMusic returns the music file names (workspace music + make-video-free/music).
 func ListMusic(s Settings) ([]string, error) {
-	return listFiles(filepath.Join(s.VideoRepo, "music"), func(n string) (string, bool) {
+	return listUnion(musicDirs(s), func(n string) (string, bool) {
 		return n, musicExt[strings.ToLower(filepath.Ext(n))]
 	})
 }
@@ -148,5 +263,49 @@ func MusicPath(s Settings, name string) string {
 	if name == "" {
 		return ""
 	}
-	return filepath.Join(s.VideoRepo, "music", name)
+	return firstExisting(musicDirs(s), name)
+}
+
+var errNoPreview = errors.New("no preview file")
+
+// listed reports whether name is one of the names list returns (guards preview paths).
+func listed(list func(Settings) ([]string, error), s Settings, name string) bool {
+	names, err := list(s)
+	return err == nil && name != "" && slices.Contains(names, name)
+}
+
+// VoiceSample is the reference recording of a listed voice profile, for the "Nghe thử" button.
+// reference_audio is resolved against the profile's folder, as make-voice-free does. A designed
+// voice (instruct only) has no sample.
+func VoiceSample(s Settings, name string) (string, error) {
+	if !listed(ListVoices, s, name) {
+		return "", errNoPreview
+	}
+	profile := VoiceProfilePath(s, name)
+	raw, err := os.ReadFile(profile)
+	if err != nil {
+		return "", err
+	}
+	var doc struct {
+		ReferenceAudio string `json:"reference_audio"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil || doc.ReferenceAudio == "" {
+		return "", errNoPreview
+	}
+	p := doc.ReferenceAudio
+	if !filepath.IsAbs(p) {
+		p = filepath.Join(filepath.Dir(profile), p)
+	}
+	if st, err := os.Stat(p); err != nil || st.IsDir() {
+		return "", errNoPreview
+	}
+	return p, nil
+}
+
+// MusicFile is the file of a listed music track, for the "Nghe thử" button.
+func MusicFile(s Settings, name string) (string, error) {
+	if !listed(ListMusic, s, name) {
+		return "", errNoPreview
+	}
+	return MusicPath(s, name), nil
 }

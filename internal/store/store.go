@@ -63,6 +63,15 @@ func (s *Store) migrate() error {
 			return err
 		}
 	}
+	if v < 3 {
+		// v3: when the heavy files of a video were last cleaned up ("" = never / rendered since).
+		if _, err := s.db.Exec("ALTER TABLE videos ADD COLUMN cleaned_at TEXT NOT NULL DEFAULT ''"); err != nil {
+			return fmt.Errorf("migrate v3: %w", err)
+		}
+		if _, err := s.db.Exec("PRAGMA user_version = 3"); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

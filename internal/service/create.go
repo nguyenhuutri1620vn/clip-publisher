@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"clip-publisher/internal/pipeline"
 	"clip-publisher/internal/scriptgen"
 	"clip-publisher/internal/scriptmodel"
 	"clip-publisher/internal/store"
@@ -76,11 +77,16 @@ func (s *Service) generator() (*scriptgen.Generator, error) {
 	if err != nil {
 		return nil, err
 	}
+	catalog, _ := scriptgen.LoadArtworkCatalog(set.VideoRepo) // no library: no catalog, nothing to draw from
+	limit := set.MaxNewArtwork
+	if limit > 0 && catalog != "" && !pipeline.ArtworkDirSupported(context.Background(), set, s.d.Runner) {
+		limit = 0 // make-video-free cannot load a video's own drawings yet: catalog only
+	}
 	return &scriptgen.Generator{Runner: s.d.Runner, Settings: set, Contract: contract, Examples: examples,
-		Timeout: s.d.ClaudeTimeout, MaxRepairs: maxRepairs}, nil
+		Timeout: s.d.ClaudeTimeout, MaxRepairs: maxRepairs, Catalog: catalog, ArtworkLimit: limit}, nil
 }
 
-var stepLabel = map[string]string{"script": "Tạo script", "chat": "Sửa bằng Claude"}
+var stepLabel = map[string]string{"script": "Tạo script", "chat": "Sửa bằng Claude", "artwork": "Vẽ lại hình"}
 
 // runClaude queues a Claude job; onCancel is the status the video returns to when canceled.
 func (s *Service) runClaude(videoID int64, kind string, req scriptgen.Request, onCancel store.Status) {
@@ -125,6 +131,7 @@ func (s *Service) claudeJob(ctx context.Context, videoID int64, kind string, req
 	}
 	gen.OnStart = onStart
 	dir := s.videoDir(v)
+	s.prepareArtwork(gen, &req, v, dir, onStart)
 	var warns []string
 	out, err := gen.Generate(ctx, req, func(ctx context.Context, script []byte) ([]string, error) {
 		errs, w, err := s.validate(ctx, dir, script)
