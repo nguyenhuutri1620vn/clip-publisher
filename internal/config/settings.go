@@ -28,10 +28,15 @@ type Settings struct {
 	CleanupDays int `json:"cleanup_days"`
 	// CleanupAuto runs that cleanup every time the app starts.
 	CleanupAuto bool `json:"cleanup_auto"`
+	// MusicVolume is the --music-volume passed to make_video.py (0 to 2; the tool's own default is 0.6).
+	MusicVolume float64 `json:"music_volume"`
 }
 
 // DefaultCleanupDays is the cleanup age used when none is saved.
 const DefaultCleanupDays = 10
+
+// DefaultMusicVolume keeps background music under the narration.
+const DefaultMusicVolume = 0.25
 
 const settingsKey = "settings"
 
@@ -65,6 +70,7 @@ func Defaults(home string, lookPath func(string) (string, error)) Settings {
 		Workspace:    filepath.Join(home, "ClipPublisher"),
 		DefaultVoice: "narrator_mid",
 		CleanupDays:  DefaultCleanupDays,
+		MusicVolume:  DefaultMusicVolume,
 	}
 }
 
@@ -123,6 +129,9 @@ func Load(st *store.Store, defaults Settings) (Settings, error) {
 		out.CleanupDays = saved.CleanupDays
 	}
 	out.CleanupAuto = saved.CleanupAuto
+	if saved.MusicVolume > 0 { // 0 means "never saved" here; "no music" is the empty default_music
+		out.MusicVolume = saved.MusicVolume
+	}
 	return out, nil
 }
 

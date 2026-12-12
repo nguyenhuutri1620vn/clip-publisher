@@ -259,3 +259,15 @@ func TestParseEnvelopeWithNoise(t *testing.T) {
 		}
 	}
 }
+
+func TestSoftenNarration(t *testing.T) {
+	in := json.RawMessage(`{"title":"t","slides":[{"id":"a","title":"TRĨ","narration":"TRĨ… [pause 300ms] căn bệnh"}]}`)
+	out := string(softenNarration(in))
+	if !strings.Contains(out, `"narration": "Trĩ… [pause 300ms] căn bệnh"`) || !strings.Contains(out, `"title": "TRĨ"`) {
+		t.Fatalf("got %s", out)
+	}
+	bad := json.RawMessage(`not json`)
+	if string(softenNarration(bad)) != "not json" {
+		t.Fatal("unparseable script must be returned unchanged")
+	}
+}

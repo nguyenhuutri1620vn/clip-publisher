@@ -108,6 +108,13 @@ func (s *Store) UpdateVideo(v Video) error {
 	return err
 }
 
+// SetVoiceMusic records the voice and music a video is rendered with, without touching its other fields.
+func (s *Store) SetVoiceMusic(id int64, voice, music string) error {
+	_, err := s.db.Exec(`UPDATE videos SET voice_profile=?, music=?, updated_at=? WHERE id=?`,
+		voice, music, fmtTime(now()), id)
+	return err
+}
+
 // SetStatus changes the status and its detail text.
 func (s *Store) SetStatus(id int64, st Status, detail string) error {
 	_, err := s.db.Exec(`UPDATE videos SET status=?, status_detail=?, updated_at=? WHERE id=?`,

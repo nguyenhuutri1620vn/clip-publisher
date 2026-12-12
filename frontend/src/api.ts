@@ -16,6 +16,11 @@ export type Settings = config.Settings;
 export type Check = pipeline.Check;
 export type Candidate = photos.Candidate;
 export type PhotoRef = photos.Ref;
+export type SfxCue = scriptmodel.SfxCue;
+/** A slide's effects as plain data (the generated class also carries a helper method). */
+export type Effects = Omit<scriptmodel.Effects, 'convertValues'>;
+export type EffectOptions = pipeline.EffectOptions;
+export const toEffects = (e: Effects) => scriptmodel.Effects.createFrom(e);
 
 export const api = App;
 

@@ -12,6 +12,7 @@ export namespace config {
 	    default_music: string;
 	    cleanup_days: number;
 	    cleanup_auto: boolean;
+	    music_volume: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -30,6 +31,7 @@ export namespace config {
 	        this.default_music = source["default_music"];
 	        this.cleanup_days = source["cleanup_days"];
 	        this.cleanup_auto = source["cleanup_auto"];
+	        this.music_volume = source["music_volume"];
 	    }
 	}
 
@@ -106,10 +108,109 @@ export namespace pipeline {
 	        this.detail = source["detail"];
 	    }
 	}
+	export class EffectOptions {
+	    motions: string[];
+	    transitions: string[];
+	    tones: string[];
+	    textIns: string[];
+	    particles: string[];
+	    sounds: string[];
+	    bedSounds: string[];
+	    hitSounds: string[];
+	    maxSfx: number;
+	    maxParticleKinds: number;
+	    gainDb: number[];
+	    bedSeconds: number[];
+	
+	    static createFrom(source: any = {}) {
+	        return new EffectOptions(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.motions = source["motions"];
+	        this.transitions = source["transitions"];
+	        this.tones = source["tones"];
+	        this.textIns = source["textIns"];
+	        this.particles = source["particles"];
+	        this.sounds = source["sounds"];
+	        this.bedSounds = source["bedSounds"];
+	        this.hitSounds = source["hitSounds"];
+	        this.maxSfx = source["maxSfx"];
+	        this.maxParticleKinds = source["maxParticleKinds"];
+	        this.gainDb = source["gainDb"];
+	        this.bedSeconds = source["bedSeconds"];
+	    }
+	}
 
 }
 
 export namespace scriptmodel {
+	
+	export class SfxCue {
+	    sound?: string;
+	    file?: string;
+	    at: number;
+	    gainDb?: number;
+	    duration?: number;
+	    shake?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new SfxCue(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.sound = source["sound"];
+	        this.file = source["file"];
+	        this.at = source["at"];
+	        this.gainDb = source["gainDb"];
+	        this.duration = source["duration"];
+	        this.shake = source["shake"];
+	    }
+	}
+	export class Effects {
+	    motion: string;
+	    transition: string;
+	    textIn: string;
+	    tone: string;
+	    living: boolean;
+	    particles: string[];
+	    sfx: SfxCue[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Effects(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.motion = source["motion"];
+	        this.transition = source["transition"];
+	        this.textIn = source["textIn"];
+	        this.tone = source["tone"];
+	        this.living = source["living"];
+	        this.particles = source["particles"];
+	        this.sfx = this.convertValues(source["sfx"], SfxCue);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	
 	export class SlideChange {
 	    id: string;
@@ -130,6 +231,7 @@ export namespace scriptmodel {
 	export class Warning {
 	    slideId: string;
 	    message: string;
+	    fix?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Warning(source);
@@ -139,6 +241,7 @@ export namespace scriptmodel {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.slideId = source["slideId"];
 	        this.message = source["message"];
+	        this.fix = source["fix"];
 	    }
 	}
 
@@ -251,6 +354,8 @@ export namespace service {
 	    photoUrl: string;
 	    photoQueries: string[];
 	    photos: photos.Ref[];
+	    effects: scriptmodel.Effects;
+	    hasVoice: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new SlideDTO(source);
@@ -276,6 +381,8 @@ export namespace service {
 	        this.photoUrl = source["photoUrl"];
 	        this.photoQueries = source["photoQueries"];
 	        this.photos = this.convertValues(source["photos"], photos.Ref);
+	        this.effects = this.convertValues(source["effects"], scriptmodel.Effects);
+	        this.hasVoice = source["hasVoice"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

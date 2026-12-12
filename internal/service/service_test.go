@@ -489,6 +489,35 @@ func TestRenderTwiceKeepsEarlierFile(t *testing.T) {
 	}
 }
 
+// A re-render uses the current default voice and drops narration recorded with the old voice.
+// Music stays what the video picked (SetMusic), not the default.
+func TestRerenderFollowsCurrentVoiceSetting(t *testing.T) {
+	e := setup(t)
+	id := e.create(t)
+	e.svc.Render(id)
+	e.svc.WaitIdle()
+	v, _ := e.st.GetVideo(id)
+
+	e.set.DefaultVoice = "giong_moi"
+	e.set.DefaultMusic = "nen.mp3"
+	stale := filepath.Join(workspace.VoiceDir(e.svc.videoDir(v)), "a.wav")
+	os.MkdirAll(filepath.Dir(stale), 0o755)
+	os.WriteFile(stale, []byte("old voice"), 0o644)
+
+	e.svc.Render(id)
+	e.svc.WaitIdle()
+	v, _ = e.st.GetVideo(id)
+	if v.VoiceProfile != "giong_moi" || v.Music != "" {
+		t.Fatalf("video not updated to current settings: voice=%q music=%q", v.VoiceProfile, v.Music)
+	}
+	if _, err := os.Stat(stale); !os.IsNotExist(err) {
+		t.Fatal("narration recorded with the old voice was kept")
+	}
+	if r, _ := e.st.LatestRender(id, "render"); r.State != "DONE" {
+		t.Fatalf("re-render state %+v", r)
+	}
+}
+
 // Review #2: concurrent clicks must not queue two renders or reuse a version number.
 func TestConcurrentRenderQueuesOnce(t *testing.T) {
 	e := setup(t)

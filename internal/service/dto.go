@@ -56,24 +56,26 @@ type VideoSummary struct {
 
 // SlideDTO is one slide card.
 type SlideDTO struct {
-	ID           string       `json:"id"`
-	Title        string       `json:"title"`
-	Subtitle     string       `json:"subtitle"`
-	Narration    string       `json:"narration"`
-	SceneSummary string       `json:"sceneSummary"`
-	Note         string       `json:"note"`
-	TimeHint     string       `json:"timeHint"`
-	Claim        bool         `json:"claim"`
-	NeedsCheck   bool         `json:"needsCheck"`
-	EstSeconds   float64      `json:"estSeconds"`
-	PreviewURL   string       `json:"previewUrl"`
-	PreviewShot  string       `json:"previewShot"` // set when PreviewURL is a 2.6 shot contact sheet
-	StartSec     float64      `json:"startSec"`
-	RawJSON      string       `json:"rawJson"`
-	Shot         string       `json:"shot"`     // top-level shot id (schema 2.6+), "" when the slide has none
-	PhotoURL     string       `json:"photoUrl"` // the photo shown in the slide's scene, "" when none
-	PhotoQueries []string     `json:"photoQueries"`
-	Photos       []photos.Ref `json:"photos"`
+	ID           string              `json:"id"`
+	Title        string              `json:"title"`
+	Subtitle     string              `json:"subtitle"`
+	Narration    string              `json:"narration"`
+	SceneSummary string              `json:"sceneSummary"`
+	Note         string              `json:"note"`
+	TimeHint     string              `json:"timeHint"`
+	Claim        bool                `json:"claim"`
+	NeedsCheck   bool                `json:"needsCheck"`
+	EstSeconds   float64             `json:"estSeconds"`
+	PreviewURL   string              `json:"previewUrl"`
+	PreviewShot  string              `json:"previewShot"` // set when PreviewURL is a 2.6 shot contact sheet
+	StartSec     float64             `json:"startSec"`
+	RawJSON      string              `json:"rawJson"`
+	Shot         string              `json:"shot"`     // top-level shot id (schema 2.6+), "" when the slide has none
+	PhotoURL     string              `json:"photoUrl"` // the photo shown in the slide's scene, "" when none
+	PhotoQueries []string            `json:"photoQueries"`
+	Photos       []photos.Ref        `json:"photos"`
+	Effects      scriptmodel.Effects `json:"effects"`
+	HasVoice     bool                `json:"hasVoice"` // a recorded voice exists (Xoá giọng đọc can delete it)
 }
 
 // ShotDTO is one top-level shot (schema 2.6+) and its JSON.

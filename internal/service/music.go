@@ -21,7 +21,7 @@ func (s *Service) SetMusic(videoID int64, music string) error {
 	if music != "" {
 		list, err := config.ListMusic(s.d.Settings())
 		if err != nil || !slices.Contains(list, music) {
-			return errors.New("Không tìm thấy file nhạc " + music + " trong make-video-free/music")
+			return errors.New("Không tìm thấy file nhạc " + music + " trong thư mục nhạc (workspace/music hoặc make-video-free/music)")
 		}
 	}
 	if v.Music == music {

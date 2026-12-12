@@ -71,7 +71,7 @@ func EnsureThumb(ctx context.Context, r runner.Runner, mp4, outJPG string) error
 func fresh(mp4, outJPG string) bool {
 	src, err := os.Stat(mp4)
 	if err != nil {
-		// the mp4 was cleaned up; the thumbnail made earlier still stands
+		// The mp4 was cleaned up; a thumbnail made earlier still stands.
 		_, e := os.Stat(outJPG)
 		return e == nil
 	}
