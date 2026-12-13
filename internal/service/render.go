@@ -12,6 +12,7 @@ import (
 
 	"clip-publisher/internal/config"
 	"clip-publisher/internal/pipeline"
+	"clip-publisher/internal/scriptmodel"
 	"clip-publisher/internal/store"
 	"clip-publisher/internal/workspace"
 )
@@ -200,6 +201,21 @@ func (s *Service) renderJob(ctx context.Context, videoID int64, title string, r 
 	var logMu sync.Mutex
 	_ = os.MkdirAll(filepath.Dir(r.LogPath), 0o755)
 	logf, _ := os.OpenFile(r.LogPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
+	// An animated script can still hold moving-character errors (e.g. a version Claude could not
+	// repair): render would find them only after recording every voice. Check first.
+	if errs := s.renderShotErrors(ctx, script); len(errs) > 0 {
+		if logf != nil {
+			fmt.Fprintln(logf, strings.Join(errs, "\n"))
+			logf.Close()
+		}
+		secs := time.Since(start).Seconds()
+		msg := "Cảnh quay còn lỗi, sửa script rồi render lại: " + errs[0]
+		_ = s.d.Store.FinishRender(r.ID, "FAILED", msg, secs)
+		_ = s.d.Store.SetJobState(job.ID, "FAILED", msg)
+		_ = s.d.Store.SetStatus(videoID, store.StatusFailed, fmt.Sprintf("Render (%s): %s", pipeline.StepValidate, msg))
+		s.logJob(videoID, "render", "FAILED", secs, msg)
+		return
+	}
 	cmd := pipeline.RenderCmd(set, script, voiceDir, r.MP4Path, config.VoiceProfilePath(set, voice), music)
 	cmd.OnStart = s.recordPID(job.ID)
 	res, err := s.d.Runner.Run(ctx, cmd, func(line string) {
@@ -413,4 +429,23 @@ func (s *Service) checkVideo(videoID int64, r store.Render) []string {
 		s.d.Log.Warn("video check", "video", videoID, "render", r.ID, "warnings", strings.Join(checks, "; "))
 	}
 	return checks
+}
+
+// renderShotErrors is the moving-character check of an animated (2.6+) script before rendering;
+// none for older scripts, or when the check cannot run (render checks again anyway).
+func (s *Service) renderShotErrors(ctx context.Context, script string) []string {
+	b, err := os.ReadFile(script)
+	if err != nil {
+		return nil
+	}
+	sc, err := scriptmodel.Parse(b)
+	if err != nil || !scriptmodel.HasShots(sc.SchemaVersion) {
+		return nil
+	}
+	errs, err := s.shotCheck(ctx, script)
+	if err != nil {
+		s.d.Log.Warn("shot check before render", "error", err)
+		return nil
+	}
+	return errs
 }

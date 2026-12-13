@@ -1021,3 +1021,31 @@ func TestAwakeCountsOverlappingHolds(t *testing.T) {
 		t.Fatalf("starts=%d stops=%d", starts, stops)
 	}
 }
+
+// A version that still holds a moving-character error (Claude could not repair it) fails before
+// make_video.py records any voice.
+func TestRenderStopsOnShotErrorBeforeVoices(t *testing.T) {
+	e := setup(t)
+	t.Setenv("FAKE_CLAUDE_REPLY", reply(t, e.dir, "shots.json", shotEditScript, "Đã tạo script"))
+	id := e.create(t)
+	t.Setenv("FAKE_SHOTCHECK_OUT", headErr)
+	if err := e.svc.Render(id); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.WaitIdle()
+	v, _ := e.st.GetVideo(id)
+	if v.Status != store.StatusFailed || !strings.Contains(v.StatusDetail, "Cảnh quay còn lỗi") ||
+		!strings.Contains(v.StatusDetail, `reaches the head of "b"`) {
+		t.Fatalf("%s: %s", v.Status, v.StatusDetail)
+	}
+	r, _ := e.st.LatestRender(id, "render")
+	logb, _ := os.ReadFile(r.LogPath)
+	if r.State != "FAILED" || strings.Contains(string(logb), "make-voice-free voice") {
+		t.Fatalf("render %s ran the pipeline: %s", r.State, logb)
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if len(e.notifs) != 0 {
+		t.Fatalf("notified %v", e.notifs)
+	}
+}
