@@ -95,6 +95,25 @@ func artworkRules(limit int) string {
 const editRules = `You are editing CURRENT SCRIPT. Apply the INSTRUCTION; keep every slide the instruction does not concern
 byte-identical (same id, same fields). Keep existing notes for unchanged slides. Return the complete script.`
 
+// actorFixHints explain the moving-character rule (make-video-free FR-48): the check takes the
+// union of everywhere a character goes in the whole shot, so nudging one move a little rarely helps.
+const actorFixHints = `A moving character is checked over its WHOLE SHOT: the union of every place it walks to, every action
+(rally waves a flag or weapon above and around it) and the prop it carries must not touch another figure's head,
+the title, subtitle, tag or seal. The other figure's own moves in the same shot count too.
+Fix it decisively, not by 20 px: keep at least about 300 px between a character that moves or acts and any other
+character's head over the whole shot (move the walk_to target or the other figure's target farther apart, or
+place them farther apart in the shot's scene); or drop the walk_to or the action; or put the moving character in
+its own shot. Change only the moves and positions named in the errors.`
+
+func hasActorError(errs []string) bool {
+	for _, e := range errs {
+		if strings.Contains(e, "character actor") {
+			return true
+		}
+	}
+	return false
+}
+
 const fixRules = `The previous script failed validation with the VALIDATOR ERRORS below. Fix exactly these errors, change nothing else.`
 
 // BuildPrompt assembles the full prompt sent on stdin.
@@ -141,6 +160,9 @@ func BuildPrompt(contract string, examples []string, r Request) string {
 	}
 	if len(r.Errors) > 0 {
 		w("VALIDATOR ERRORS", strings.Join(r.Errors, "\n"))
+		if hasActorError(r.Errors) {
+			w("HOW TO FIX MOVING-CHARACTER ERRORS", actorFixHints)
+		}
 	}
 	if r.Input != "" {
 		w("INPUT", r.Input)

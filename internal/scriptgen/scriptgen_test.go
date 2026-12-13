@@ -345,3 +345,14 @@ func TestPromptCatalogOnlyWithoutLimit(t *testing.T) {
 		t.Fatal("schema")
 	}
 }
+
+func TestPromptHintsMovingCharacterFix(t *testing.T) {
+	head := `ERROR script.json › slides[5].moves[2]: character actor "tung" reaches the head of "vua_le" while it moves`
+	p := BuildPrompt("C", nil, Request{Input: "x", Errors: []string{head}})
+	if !strings.Contains(p, "HOW TO FIX MOVING-CHARACTER ERRORS") || !strings.Contains(p, "300 px") {
+		t.Fatal("no hint for a moving-character error")
+	}
+	if p := BuildPrompt("C", nil, Request{Input: "x", Errors: []string{"ERROR script.json › slides[0].title: too long"}}); strings.Contains(p, "HOW TO FIX MOVING") {
+		t.Fatal("hint for an unrelated error")
+	}
+}
