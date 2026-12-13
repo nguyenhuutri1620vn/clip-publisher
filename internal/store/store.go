@@ -72,6 +72,15 @@ func (s *Store) migrate() error {
 			return err
 		}
 	}
+	if v < 4 {
+		// v4: what the ffprobe check of a finished render found, one warning per line ("" = fine).
+		if _, err := s.db.Exec("ALTER TABLE renders ADD COLUMN checks TEXT NOT NULL DEFAULT ''"); err != nil {
+			return fmt.Errorf("migrate v4: %w", err)
+		}
+		if _, err := s.db.Exec("PRAGMA user_version = 4"); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

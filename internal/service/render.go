@@ -83,6 +83,7 @@ func (s *Service) preview(videoID int64) error {
 	job := store.Job{VideoID: videoID, Kind: "preview", State: "QUEUED"}
 	_ = s.d.Store.AddJob(&job)
 	s.renderQ.Enqueue(renderKey(videoID), func(ctx context.Context) error {
+		defer s.awake.hold()()
 		_ = s.d.Store.SetJobState(job.ID, "RUNNING", "")
 		start := time.Now()
 		_ = os.MkdirAll(filepath.Dir(out), 0o755)
@@ -100,6 +101,7 @@ func (s *Service) preview(videoID int64) error {
 		}
 		_ = s.d.Store.FinishRender(r.ID, state, msg, time.Since(start).Seconds())
 		_ = s.d.Store.SetJobState(job.ID, state, msg)
+		s.logJob(videoID, "preview", state, time.Since(start).Seconds(), msg)
 		s.changed(videoID)
 		return nil
 	})
@@ -173,6 +175,7 @@ func (s *Service) render(videoID int64) error {
 	s.mu.Unlock()
 
 	pos := s.renderQ.Enqueue(renderKey(videoID), func(ctx context.Context) error {
+		defer s.awake.hold()()
 		_ = s.d.Store.SetJobState(job.ID, "RUNNING", "")
 		s.mu.Lock()
 		p.QueuePos, p.StartedAt = 0, time.Now()
@@ -226,6 +229,7 @@ func (s *Service) renderJob(ctx context.Context, videoID int64, title string, r 
 		_ = s.d.Store.FinishRender(r.ID, "CANCELED", "", secs)
 		_ = s.d.Store.SetJobState(job.ID, "CANCELED", "")
 		_ = s.d.Store.SetStatus(videoID, store.StatusScriptReview, "Đã huỷ render")
+		s.logJob(videoID, "render", "CANCELED", secs, "")
 	case err != nil || res.ExitCode != 0 || statErr != nil:
 		msg := lastMeaningful(res.Output)
 		if err != nil {
@@ -237,12 +241,19 @@ func (s *Service) renderJob(ctx context.Context, videoID int64, title string, r 
 		_ = s.d.Store.FinishRender(r.ID, "FAILED", msg, secs)
 		_ = s.d.Store.SetJobState(job.ID, "FAILED", msg)
 		_ = s.d.Store.SetStatus(videoID, store.StatusFailed, fmt.Sprintf("Render (%s): %s", step, msg))
+		s.logJob(videoID, "render", "FAILED", secs, fmt.Sprintf("%s: %s", step, msg))
 	default:
 		_ = s.d.Store.FinishRender(r.ID, "DONE", "", secs)
+		s.logJob(videoID, "render", "DONE", secs, "")
+		checks := s.checkVideo(videoID, r)
 		_ = s.d.Store.SetJobState(job.ID, "DONE", "")
 		_ = s.d.Store.SetStatus(videoID, store.StatusReady, "")
 		_ = s.d.Store.SetCleaned(videoID, time.Time{}) // it has a playable video again
-		s.d.Notify("Video đã render xong", title)
+		if len(checks) > 0 {
+			s.d.Notify("Video đã render xong, có cảnh báo", fmt.Sprintf("%s: %s", title, checks[0]))
+		} else {
+			s.d.Notify("Video đã render xong", title)
+		}
 	}
 }
 
@@ -386,4 +397,20 @@ func (s *Service) Retry(videoID int64) error {
 
 func (s *Service) hasActiveJob(id int64) bool {
 	return s.renderQ.Position(renderKey(id)) >= 0 || s.claudeQ.Position(claudeKey(id)) >= 0
+}
+
+// checkVideo runs the posting check (ffprobe) on a finished render, stores and logs what it
+// found, and returns it. A check that cannot run is itself a warning; it never fails the render.
+func (s *Service) checkVideo(videoID int64, r store.Render) []string {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	checks, err := s.d.Probe(ctx, r.MP4Path)
+	if err != nil {
+		checks = []string{"Không kiểm tra được video bằng ffprobe: " + err.Error()}
+	}
+	_ = s.d.Store.SetRenderChecks(r.ID, checks)
+	if len(checks) > 0 {
+		s.d.Log.Warn("video check", "video", videoID, "render", r.ID, "warnings", strings.Join(checks, "; "))
+	}
+	return checks
 }

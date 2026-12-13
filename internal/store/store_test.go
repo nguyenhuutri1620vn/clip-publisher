@@ -231,3 +231,25 @@ func TestSetCleanedKeepsUpdatedAt(t *testing.T) {
 		t.Fatalf("not cleared: %v", got.CleanedAt)
 	}
 }
+
+func TestRenderChecks(t *testing.T) {
+	s, _ := openTemp(t)
+	v := Video{Slug: "c", Title: "C", Origin: "app", Status: StatusReady, Editable: true}
+	if err := s.CreateVideo(&v); err != nil {
+		t.Fatal(err)
+	}
+	r := Render{VideoID: v.ID, Version: 1, Kind: "render", State: "DONE"}
+	if err := s.AddRender(&r); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.GetRender(r.ID); got.Checks != nil {
+		t.Fatalf("new render has checks %q", got.Checks)
+	}
+	if err := s.SetRenderChecks(r.ID, []string{"Video không có tiếng", "Tỉ lệ 1:1"}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := s.GetRender(r.ID)
+	if len(got.Checks) != 2 || got.Checks[1] != "Tỉ lệ 1:1" {
+		t.Fatalf("%q", got.Checks)
+	}
+}

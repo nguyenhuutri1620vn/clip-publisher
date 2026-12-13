@@ -69,6 +69,12 @@ export default function Player({renders, slides, currentVersion, poster, cleaned
           <span className="small dim">Bản này dựng từ script v{current.version}; script hiện tại là v{currentVersion}.</span>
         )}
       </div>
+      {(current.checks ?? []).length > 0 && (
+        <div className="banner warn">
+          Kiểm tra trước khi đăng:
+          <ul className="checks">{current.checks.map((c, i) => <li key={i}>{c}</li>)}</ul>
+        </div>
+      )}
     </>
   );
 }

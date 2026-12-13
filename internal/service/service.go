@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"clip-publisher/internal/applog"
 	"clip-publisher/internal/config"
 	"clip-publisher/internal/jobs"
 	"clip-publisher/internal/photos"
@@ -38,12 +40,18 @@ type Deps struct {
 	Notify        func(title, body string)
 	Trash         func(path string) error
 	Photos        *photos.Client // Wikimedia Commons; nil = default client
+	Log           *slog.Logger   // the app log (logs/app.log); nil = discard
+	// Probe checks a finished mp4 for posting (ffprobe); nil = pipeline.ProbeCmd + CheckVideo.
+	Probe func(ctx context.Context, mp4 string) ([]string, error)
+	// KeepAwake stops idle sleep until the returned stop is called; nil = caffeinate.
+	KeepAwake func() (stop func())
 }
 
 // Service is the orchestrator.
 type Service struct {
 	d        Deps
 	renderQ  *jobs.Queue
+	awake    *awake // keeps the Mac awake while any job runs
 	claudeQ  *jobs.Queue
 	mu       sync.Mutex
 	progress map[int64]*ProgressDTO
@@ -72,6 +80,25 @@ func New(d Deps) *Service {
 	if d.ClaudeTimeout == 0 {
 		d.ClaudeTimeout = claudeTimeoutDefault
 	}
+	if d.KeepAwake == nil {
+		d.KeepAwake = caffeinate
+	}
+	if d.Log == nil {
+		d.Log = applog.Discard()
+	}
+	if d.Probe == nil {
+		r, set := d.Runner, d.Settings
+		d.Probe = func(ctx context.Context, mp4 string) ([]string, error) {
+			res, err := r.Run(ctx, pipeline.ProbeCmd(set(), mp4), nil)
+			if err != nil {
+				return nil, err
+			}
+			if res.ExitCode != 0 {
+				return nil, fmt.Errorf("ffprobe thoát với mã %d: %s", res.ExitCode, strings.TrimSpace(res.Output))
+			}
+			return pipeline.CheckVideo(res.Output)
+		}
+	}
 	if d.Photos == nil {
 		d.Photos = &photos.Client{HTTP: &http.Client{Timeout: photoTimeout}}
 	}
@@ -82,7 +109,7 @@ func New(d Deps) *Service {
 		d.Notify = func(string, string) {}
 	}
 	return &Service{
-		d: d, renderQ: jobs.NewQueue(), claudeQ: jobs.NewQueue(),
+		d: d, renderQ: jobs.NewQueue(), claudeQ: jobs.NewQueue(), awake: newAwake(d.KeepAwake),
 		progress: map[int64]*ProgressDTO{}, logTail: map[int64][]string{}, warnings: map[string][]string{},
 		validating: map[string]bool{}, durations: map[string]float64{}, vlocks: map[int64]*sync.Mutex{},
 		catalogs: map[string]pipeline.EffectCatalog{}, ownedProcess: isPipelineGroup, now: time.Now,
@@ -284,4 +311,17 @@ func (s *Service) saveVersion(v *store.Video, script []byte, notes scriptmodel.N
 		v.Title = sc.Title
 	}
 	return s.d.Store.UpdateVideo(*v)
+}
+
+// logJob writes one finished job (render, preview, Claude, artwork) to the app log.
+func (s *Service) logJob(videoID int64, kind, state string, secs float64, msg string) {
+	args := []any{"video", videoID, "kind", kind, "state", state, "seconds", fmt.Sprintf("%.1f", secs)}
+	if msg != "" {
+		args = append(args, "error", msg)
+	}
+	if state == "FAILED" {
+		s.d.Log.Error("job", args...)
+		return
+	}
+	s.d.Log.Info("job", args...)
 }

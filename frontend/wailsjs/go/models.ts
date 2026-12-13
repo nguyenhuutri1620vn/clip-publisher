@@ -327,6 +327,7 @@ export namespace service {
 	    seconds: number;
 	    startedAt: string;
 	    missing: boolean;
+	    checks: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new RenderDTO(source);
@@ -343,6 +344,7 @@ export namespace service {
 	        this.seconds = source["seconds"];
 	        this.startedAt = source["startedAt"];
 	        this.missing = source["missing"];
+	        this.checks = source["checks"];
 	    }
 	}
 	export class ShotDTO {

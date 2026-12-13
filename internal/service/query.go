@@ -63,7 +63,8 @@ func (s *Service) Detail(videoID int64) (VideoDetail, error) {
 	renders, _ := s.d.Store.ListRenders(videoID)
 	for _, r := range renders {
 		dto := RenderDTO{ID: r.ID, Version: r.Version, Kind: r.Kind, State: r.State,
-			URL: media.RenderURL(r.ID), Error: r.Error, Seconds: r.Seconds, StartedAt: r.StartedAt.Local().Format("02/01 15:04")}
+			URL: media.RenderURL(r.ID), Error: r.Error, Seconds: r.Seconds, StartedAt: r.StartedAt.Local().Format("02/01 15:04"),
+			Checks: r.Checks}
 		if r.State == "DONE" {
 			_, err := os.Stat(r.MP4Path)
 			dto.Missing = err != nil

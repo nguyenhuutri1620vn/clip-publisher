@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/exec"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"clip-publisher/internal/applog"
 	"clip-publisher/internal/config"
 	"clip-publisher/internal/media"
 	"clip-publisher/internal/notify"
@@ -34,10 +36,16 @@ type App struct {
 	st       *store.Store
 	svc      *service.Service
 	startErr error
+	log      *slog.Logger
 }
 
-// NewApp creates the app.
-func NewApp() *App { return &App{} }
+// NewApp creates the app; log is the app log (nil = discard).
+func NewApp(log *slog.Logger) *App {
+	if log == nil {
+		log = applog.Discard()
+	}
+	return &App{log: log}
+}
 
 func (a *App) getSettings() config.Settings {
 	a.mu.RLock()
@@ -106,11 +114,14 @@ func (a *App) startup(ctx context.Context) {
 		Emit:   func(name string, data any) { runtime.EventsEmit(ctx, name, data) },
 		Notify: func(title, body string) { _ = notify.Send(title, body) },
 		Trash:  notify.MoveToTrash,
+		Log:    a.log,
 	})
 	if err := a.svc.Recover(); err != nil {
 		a.startErr = err
+		a.log.Error("startup", "error", err)
 		return
 	}
+	a.log.Info("startup", "video_repo", s.VideoRepo, "voice_repo", s.VoiceRepo, "claude_model", s.ClaudeModel)
 	go func() {
 		a.svc.AutoCleanup()
 		if _, err := a.svc.Import(); err != nil {

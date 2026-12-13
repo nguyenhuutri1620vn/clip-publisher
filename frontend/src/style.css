@@ -370,3 +370,7 @@ button.link.danger { color: var(--red); }
 .art-noimg { width: 100%; aspect-ratio: 1; display: grid; place-items: center; border: 1px dashed var(--line, #ccc); border-radius: var(--r-sm); text-align: center; }
 .art-redraw { display: flex; flex-direction: column; gap: 4px; }
 .art-failed { flex-basis: 100%; }
+
+/* Posting check (ffprobe) warnings under the player */
+.banner .checks { margin: 4px 0 0; padding-left: 18px; }
+.sidebar-search select { width: 100%; margin-top: 6px; }
