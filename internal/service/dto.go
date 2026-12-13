@@ -104,15 +104,16 @@ type VersionDTO struct {
 
 // RenderDTO is one render or preview.
 type RenderDTO struct {
-	ID        int64   `json:"id"`
-	Version   int     `json:"version"`
-	Kind      string  `json:"kind"`
-	State     string  `json:"state"`
-	URL       string  `json:"url"`
-	Error     string  `json:"error"`
-	Seconds   float64 `json:"seconds"`
-	StartedAt string  `json:"startedAt"`
-	Missing   bool    `json:"missing"` // finished, but its mp4 is gone (cleaned up)
+	ID        int64    `json:"id"`
+	Version   int      `json:"version"`
+	Kind      string   `json:"kind"`
+	State     string   `json:"state"`
+	URL       string   `json:"url"`
+	Error     string   `json:"error"`
+	Seconds   float64  `json:"seconds"`
+	StartedAt string   `json:"startedAt"`
+	Missing   bool     `json:"missing"` // finished, but its mp4 is gone (cleaned up)
+	Checks    []string `json:"checks"`  // what the posting check (ffprobe) found; empty = fine
 }
 
 // SourceDTO is one citation.

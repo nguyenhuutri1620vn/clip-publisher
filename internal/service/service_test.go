@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -28,15 +29,18 @@ const validScript = `{"schema_version":"2.2","title":"Nỏ thần","sources":["L
 "slides":[{"id":"a","title":"A","subtitle":"sa","narration":"Lời A"},{"id":"b","title":"B","subtitle":"sb","narration":"Lời B","claim":true,"source":0}]}`
 
 type env struct {
-	svc     *Service
-	st      *store.Store
-	ws      *workspace.Workspace
-	dir     string
-	mu      sync.Mutex
-	events  []string
-	notifs  []string
-	trashed []string
-	set     *config.Settings
+	svc         *Service
+	st          *store.Store
+	ws          *workspace.Workspace
+	dir         string
+	mu          sync.Mutex
+	events      []string
+	notifs      []string
+	trashed     []string
+	set         *config.Settings
+	probe       []string // what the fake posting check reports
+	awakeStarts int      // times the fake KeepAwake was started
+	awakeOn     bool     // the fake KeepAwake is holding
 }
 
 func (e *env) eventCount(name string) int {
@@ -95,6 +99,22 @@ func setup(t *testing.T) *env {
 	e.svc = New(Deps{
 		Store: st, WS: ws, Settings: func() config.Settings { return *e.set }, Runner: runner.ExecRunner{},
 		ClaudeTimeout: 10 * time.Second,
+		KeepAwake: func() func() {
+			e.mu.Lock()
+			e.awakeStarts++
+			e.awakeOn = true
+			e.mu.Unlock()
+			return func() {
+				e.mu.Lock()
+				e.awakeOn = false
+				e.mu.Unlock()
+			}
+		},
+		Probe: func(_ context.Context, mp4 string) ([]string, error) {
+			e.mu.Lock()
+			defer e.mu.Unlock()
+			return e.probe, nil
+		},
 		Emit: func(name string, _ any) {
 			e.mu.Lock()
 			e.events = append(e.events, name)
@@ -923,5 +943,81 @@ func TestRefreshKeepsDifferentArtwork(t *testing.T) {
 	vs, _ := e.st.ListVersions(v.ID)
 	if len(vs) != 2 || vs[1].Summary != "Cập nhật từ final (hình ngai_do khác bản đã có, giữ bản cũ)" {
 		t.Fatalf("%+v", vs)
+	}
+}
+
+// A finished render is checked for posting; warnings are kept on the render and named in the
+// notification, but the video is still READY.
+func TestRenderCheckWarnings(t *testing.T) {
+	e := setup(t)
+	id := e.create(t)
+	e.mu.Lock()
+	e.probe = []string{"Video không có tiếng"}
+	e.mu.Unlock()
+	if err := e.svc.Render(id); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.WaitIdle()
+	v, _ := e.st.GetVideo(id)
+	if v.Status != store.StatusReady {
+		t.Fatalf("status %s", v.Status)
+	}
+	d, _ := e.svc.Detail(id)
+	if len(d.Renders) == 0 || len(d.Renders[0].Checks) != 1 || d.Renders[0].Checks[0] != "Video không có tiếng" {
+		t.Fatalf("%+v", d.Renders)
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if last := e.notifs[len(e.notifs)-1]; !strings.Contains(last, "có cảnh báo") || !strings.Contains(last, "không có tiếng") {
+		t.Fatalf("notification %q", last)
+	}
+}
+
+// The Mac is kept awake while a render runs and released when it ends.
+func TestRenderKeepsMacAwake(t *testing.T) {
+	e := setup(t)
+	id := e.create(t)
+	e.mu.Lock()
+	before := e.awakeStarts
+	e.mu.Unlock()
+	t.Setenv("FAKE_MV_SLEEP", "1")
+	if err := e.svc.Render(id); err != nil {
+		t.Fatal(err)
+	}
+	held := false
+	for i := 0; i < 50 && !held; i++ {
+		time.Sleep(20 * time.Millisecond)
+		e.mu.Lock()
+		held = e.awakeOn
+		e.mu.Unlock()
+	}
+	if !held {
+		t.Fatal("not kept awake while rendering")
+	}
+	e.svc.WaitIdle()
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.awakeOn || e.awakeStarts != before+1 {
+		t.Fatalf("on=%v starts=%d (before %d)", e.awakeOn, e.awakeStarts, before)
+	}
+}
+
+func TestAwakeCountsOverlappingHolds(t *testing.T) {
+	starts, stops := 0, 0
+	a := newAwake(func() func() { starts++; return func() { stops++ } })
+	r1 := a.hold()
+	r2 := a.hold()
+	r1()
+	r1() // a release counts once
+	if starts != 1 || stops != 0 {
+		t.Fatalf("starts=%d stops=%d", starts, stops)
+	}
+	r2()
+	if stops != 1 {
+		t.Fatalf("stops=%d", stops)
+	}
+	a.hold()()
+	if starts != 2 || stops != 2 {
+		t.Fatalf("starts=%d stops=%d", starts, stops)
 	}
 }

@@ -93,10 +93,22 @@ func (s *Service) runClaude(videoID int64, kind string, req scriptgen.Request, o
 	job := store.Job{VideoID: videoID, Kind: kind, State: "QUEUED"}
 	_ = s.d.Store.AddJob(&job)
 	s.claudeQ.Enqueue(claudeKey(videoID), func(ctx context.Context) error {
+		defer s.awake.hold()()
 		_ = s.d.Store.SetJobState(job.ID, "RUNNING", "")
 		s.setProgress(videoID, &ProgressDTO{VideoID: videoID, Kind: kind, StartedAt: time.Now()})
 		defer s.clearProgress(videoID)
+		start := time.Now()
 		err := s.claudeJob(ctx, videoID, kind, req, s.recordPID(job.ID))
+		defer func() {
+			state, msg := "DONE", ""
+			switch {
+			case ctx.Err() != nil:
+				state = "CANCELED"
+			case err != nil:
+				state, msg = "FAILED", err.Error()
+			}
+			s.logJob(videoID, kind, state, time.Since(start).Seconds(), msg)
+		}()
 		switch {
 		case ctx.Err() != nil:
 			_ = s.d.Store.SetJobState(job.ID, "CANCELED", "")

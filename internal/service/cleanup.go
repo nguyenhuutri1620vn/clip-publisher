@@ -152,6 +152,11 @@ func (s *Service) AutoCleanup() {
 		return
 	}
 	res, err := s.Cleanup(set.CleanupDays)
+	if err != nil {
+		s.d.Log.Error("auto cleanup", "error", err)
+	} else {
+		s.d.Log.Info("auto cleanup", "videos", res.Videos, "bytes", res.Bytes)
+	}
 	if err == nil && res.Bytes > 0 {
 		s.d.Notify("Đã dọn dung lượng",
 			fmt.Sprintf("Đã giải phóng %s từ %d video cũ", FormatBytes(res.Bytes), res.Videos))

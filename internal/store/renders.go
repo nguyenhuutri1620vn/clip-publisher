@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"strings"
 	"time"
 )
 
@@ -19,16 +20,21 @@ type Render struct {
 	Seconds    float64
 	StartedAt  time.Time
 	FinishedAt *time.Time
+	Checks     []string // ffprobe warnings for a finished render (Vietnamese); empty = fine or not checked
 }
 
-const renderCols = `id, video_id, version, kind, mp4_path, report_path, log_path, state, error, seconds, started_at, finished_at`
+const renderCols = `id, video_id, version, kind, mp4_path, report_path, log_path, state, error, seconds, started_at, finished_at, checks`
 
 func scanRender(r scanner) (Render, error) {
 	var x Render
 	var started string
 	var finished sql.NullString
+	var checks string
 	err := r.Scan(&x.ID, &x.VideoID, &x.Version, &x.Kind, &x.MP4Path, &x.ReportPath, &x.LogPath, &x.State,
-		&x.Error, &x.Seconds, &started, &finished)
+		&x.Error, &x.Seconds, &started, &finished, &checks)
+	if checks != "" {
+		x.Checks = strings.Split(checks, "\n")
+	}
 	x.StartedAt = parseTime(started)
 	if finished.Valid {
 		t := parseTime(finished.String)
@@ -61,6 +67,12 @@ func (s *Store) AddRender(r *Render) error {
 func (s *Store) FinishRender(id int64, state, errMsg string, seconds float64) error {
 	_, err := s.db.Exec(`UPDATE renders SET state=?, error=?, seconds=?, finished_at=? WHERE id=?`,
 		state, errMsg, seconds, fmtTime(now()), id)
+	return err
+}
+
+// SetRenderChecks stores the ffprobe warnings of a render (none = fine).
+func (s *Store) SetRenderChecks(id int64, checks []string) error {
+	_, err := s.db.Exec(`UPDATE renders SET checks=? WHERE id=?`, strings.Join(checks, "\n"), id)
 	return err
 }
 

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"time"
 	"unicode/utf8"
 
 	"clip-publisher/internal/artgen"
@@ -124,10 +125,22 @@ func (s *Service) RedrawArtwork(videoID int64, name, feedback string) error {
 	job := store.Job{VideoID: videoID, Kind: "artwork", State: "QUEUED"}
 	_ = s.d.Store.AddJob(&job)
 	s.claudeQ.Enqueue(claudeKey(videoID), func(ctx context.Context) error {
+		defer s.awake.hold()()
 		_ = s.d.Store.SetJobState(job.ID, "RUNNING", "")
 		s.setProgress(videoID, &ProgressDTO{VideoID: videoID, Kind: "artwork"})
 		defer s.clearProgress(videoID)
+		start := time.Now()
 		err := s.redrawJob(ctx, videoID, name, title, spec, scenes, feedback, prev, s.recordPID(job.ID))
+		defer func() {
+			state, msg := "DONE", ""
+			switch {
+			case ctx.Err() != nil:
+				state = "CANCELED"
+			case err != nil:
+				state, msg = "FAILED", err.Error()
+			}
+			s.logJob(videoID, "artwork", state, time.Since(start).Seconds(), msg)
+		}()
 		switch {
 		case ctx.Err() != nil:
 			_ = s.d.Store.SetJobState(job.ID, "CANCELED", "")
