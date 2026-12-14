@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"clip-publisher/internal/config"
+	"clip-publisher/internal/pipeline"
 	"clip-publisher/internal/runner"
 	"clip-publisher/internal/store"
 	"clip-publisher/internal/workspace"
@@ -1047,5 +1048,147 @@ func TestRenderStopsOnShotErrorBeforeVoices(t *testing.T) {
 	defer e.mu.Unlock()
 	if len(e.notifs) != 0 {
 		t.Fatalf("notified %v", e.notifs)
+	}
+}
+
+// recordVoices writes every narrated slide's voice as make_video.py leaves it (a .txt in the
+// export-narration format and a newer .wav), so no voice is pending.
+func recordVoices(t *testing.T, e *env, id int64) {
+	t.Helper()
+	v, _ := e.st.GetVideo(id)
+	_, sc, _, err := e.svc.current(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := workspace.VoiceDir(e.svc.videoDir(v))
+	os.MkdirAll(dir, 0o755)
+	old := time.Now().Add(-time.Minute)
+	for _, sl := range sc.Slides {
+		if strings.TrimSpace(sl.Narration) == "" {
+			continue
+		}
+		txt := filepath.Join(dir, sl.ID+".txt")
+		os.WriteFile(txt, []byte(pipeline.NarrationFile(sl.Narration)), 0o644)
+		os.Chtimes(txt, old, old)
+		os.WriteFile(filepath.Join(dir, sl.ID+".wav"), []byte("RIFF"), 0o644)
+	}
+	if n := pipeline.PendingVoices(dir, sc); n != 0 {
+		t.Fatalf("%d voices still pending", n)
+	}
+}
+
+func remixMusic(t *testing.T, e *env) {
+	t.Helper()
+	e.set.MusicVolume = 0.25
+	musicDir := filepath.Join(e.dir, "mvf", "music")
+	os.MkdirAll(musicDir, 0o755)
+	for _, n := range []string{"a.mp3", "b.mp3"} {
+		os.WriteFile(filepath.Join(musicDir, n), []byte(n), 0o644)
+	}
+}
+
+// Only the music changed since the last render: the audio is mixed again on that render's
+// picture (make-video-free `remix`) instead of rendering again; a new render row and file.
+func TestRenderMusicOnlyChangeRemixes(t *testing.T) {
+	e := setup(t)
+	remixMusic(t, e)
+	argv := filepath.Join(e.dir, "remix-argv.txt")
+	t.Setenv("FAKE_REMIX_ARGV", argv)
+	id := e.create(t)
+	if err := e.svc.SetMusic(id, "a.mp3"); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Render(id)
+	e.svc.WaitIdle()
+	first, _ := e.st.LatestRender(id, "render")
+	if first.State != "DONE" || first.Music != "a.mp3" || first.MusicVolume != 0.25 {
+		t.Fatalf("first %+v", first)
+	}
+	recordVoices(t, e, id)
+
+	if err := e.svc.SetMusic(id, "b.mp3"); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := e.svc.Detail(id); !d.MusicOnly {
+		t.Fatal("detail does not offer the music-only render")
+	}
+	e.svc.Render(id)
+	e.svc.WaitIdle()
+	second, _ := e.st.LatestRender(id, "render")
+	if second.State != "DONE" || second.ID == first.ID || second.Music != "b.mp3" {
+		t.Fatalf("second %+v", second)
+	}
+	b, _ := os.ReadFile(argv)
+	if !strings.Contains(string(b), "--video "+first.MP4Path) || !strings.Contains(string(b), "b.mp3") {
+		t.Fatalf("remix args %q", b)
+	}
+	logb, _ := os.ReadFile(second.LogPath)
+	if strings.Contains(string(logb), "make_video") || strings.Contains(string(logb), "history_shorts render") {
+		t.Fatalf("rendered in full: %s", logb)
+	}
+	if mp4, _ := os.ReadFile(second.MP4Path); string(mp4) != "remixed\n" {
+		t.Fatalf("mp4 %q", mp4)
+	}
+	if _, err := os.Stat(first.MP4Path); err != nil {
+		t.Fatal("the earlier render was touched")
+	}
+	if v, _ := e.st.GetVideo(id); v.Status != store.StatusReady {
+		t.Fatalf("status %s", v.Status)
+	}
+	if d, _ := e.svc.Detail(id); d.MusicOnly {
+		t.Fatal("still offers a music-only render with nothing changed")
+	}
+}
+
+// The same music again, a new script version or a voice still to record: render in full.
+func TestRenderWithoutMusicChangeIsFull(t *testing.T) {
+	e := setup(t)
+	remixMusic(t, e)
+	argv := filepath.Join(e.dir, "remix-argv.txt")
+	t.Setenv("FAKE_REMIX_ARGV", argv)
+	id := e.create(t)
+	e.svc.SetMusic(id, "a.mp3")
+	e.svc.Render(id)
+	e.svc.WaitIdle()
+	recordVoices(t, e, id)
+	e.svc.Render(id) // same music
+	e.svc.WaitIdle()
+	if err := e.svc.EditSlideText(id, "a", "A2", "sa", "Lời A mới"); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.SetMusic(id, "b.mp3") // new version: picture and voice may differ
+	e.svc.Render(id)
+	e.svc.WaitIdle()
+	if b, err := os.ReadFile(argv); err == nil && strings.Contains(string(b), "--video") {
+		t.Fatalf("remixed: %q", b)
+	}
+	r, _ := e.st.LatestRender(id, "render")
+	if r.State != "DONE" || r.Version != 2 {
+		t.Fatalf("%+v", r)
+	}
+}
+
+// A remix that make-video-free refuses (or a make-video-free without remix) falls back to a
+// full render in the same job.
+func TestRemixFailureFallsBackToFullRender(t *testing.T) {
+	for _, env := range []string{"FAKE_REMIX_EXIT", "FAKE_NO_REMIX"} {
+		t.Run(env, func(t *testing.T) {
+			e := setup(t)
+			remixMusic(t, e)
+			id := e.create(t)
+			e.svc.SetMusic(id, "a.mp3")
+			e.svc.Render(id)
+			e.svc.WaitIdle()
+			recordVoices(t, e, id)
+			e.svc.SetMusic(id, "b.mp3")
+			t.Setenv(env, "3")
+			e.svc.Render(id)
+			e.svc.WaitIdle()
+			r, _ := e.st.LatestRender(id, "render")
+			logb, _ := os.ReadFile(r.LogPath)
+			if r.State != "DONE" || !strings.Contains(string(logb), "history_shorts render") {
+				t.Fatalf("%s: %s", r.State, logb)
+			}
+		})
 	}
 }

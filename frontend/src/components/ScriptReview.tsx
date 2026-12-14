@@ -61,8 +61,9 @@ export default function ScriptReview({d, busy, currentSlide, onSeek, act}: Props
         <button disabled={busy || previewRunning} onClick={() => act(api.Preview(d.video.id))}>
           {previewRunning ? 'Đang vẽ khung hình…' : 'Xem trước khung hình'}
         </button>
-        <button className="primary" disabled={busy} onClick={() => act(api.Render(d.video.id))}>
-          {hasRender ? 'Render lại' : 'Render video'}
+        <button className="primary" disabled={busy} onClick={() => act(api.Render(d.video.id))}
+                title={d.musicOnly ? 'Chỉ nhạc nền thay đổi: giữ nguyên hình của bản render trước, trộn lại tiếng trong vài giây' : undefined}>
+          {d.musicOnly ? 'Áp dụng nhạc mới (nhanh)' : hasRender ? 'Render lại' : 'Render video'}
         </button>
       </div>
 

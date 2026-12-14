@@ -81,6 +81,21 @@ func (s *Store) migrate() error {
 			return err
 		}
 	}
+	if v < 5 {
+		// v5: the music (file name, "" = none) and music volume a render was made with; a
+		// volume of 0 means "not recorded" (renders from before v5).
+		for _, q := range []string{
+			"ALTER TABLE renders ADD COLUMN music TEXT NOT NULL DEFAULT ''",
+			"ALTER TABLE renders ADD COLUMN music_volume REAL NOT NULL DEFAULT 0",
+		} {
+			if _, err := s.db.Exec(q); err != nil {
+				return fmt.Errorf("migrate v5: %w", err)
+			}
+		}
+		if _, err := s.db.Exec("PRAGMA user_version = 5"); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

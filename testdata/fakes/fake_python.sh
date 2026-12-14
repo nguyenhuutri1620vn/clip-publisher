@@ -13,6 +13,8 @@
 #   -m history_shorts artwork check --dir D --name N → "N: ok", or ERROR lines when D/N.json is
 #        missing or contains "BAD"
 #   -m history_shorts artwork preview --dir D --name N --out O → writes a 1-byte O
+#   -m history_shorts remix [--help] ... --out O → writes O and its report ($FAKE_REMIX_EXIT fails it,
+#        $FAKE_NO_REMIX: no such command, $FAKE_REMIX_ARGV records the arguments)
 #   tools/make_video.py --script S --work W --out O ... → prints make_video-like "$ " lines,
 #        writes O and O's report; $FAKE_MV_SLEEP sleeps before the render step; exits $FAKE_MV_EXIT
 out=""; work=""; music=""; preview=0; dir=""; name=""
@@ -68,6 +70,19 @@ if [ "$1" = "-m" ] && [ "$3" = "artwork" ]; then
   fi
   if [ "$4" = "preview" ]; then printf 'P' > "$out"; echo "Wrote preview to $out"; exit 0; fi
   echo "$name: ok"; exit 0
+fi
+if [ "$1" = "-m" ] && [ "$3" = "remix" ]; then
+  if [ "$4" = "--help" ]; then
+    [ -n "$FAKE_NO_REMIX" ] && { echo "error: invalid choice: 'remix'"; exit 2; }
+    echo "usage: history-shorts remix --script S --video V --out O"; exit 0
+  fi
+  [ -n "$FAKE_REMIX_ARGV" ] && echo "$*" >> "$FAKE_REMIX_ARGV"
+  if [ -n "$FAKE_REMIX_EXIT" ]; then
+    echo "ERROR cannot remix v.mp4: the script changed since it was rendered; render it again"; exit "$FAKE_REMIX_EXIT"
+  fi
+  mkdir -p "$(dirname "$out")"; echo remixed > "$out"; echo '{"total_duration": 8.0}' > "${out%.mp4}.report.json"
+  echo "Remixed into $out in 0.1 s (picture copied, audio mixed again)"
+  exit 0
 fi
 if [ "$1" = "tools/make_video.py" ]; then
   echo "\$ python -m history_shorts validate --script x"

@@ -3,11 +3,13 @@
 package pipeline
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"clip-publisher/internal/config"
 	"clip-publisher/internal/runner"
@@ -104,6 +106,33 @@ func RenderCmd(s config.Settings, script, workDir, outMP4, voiceProfile, music s
 	}
 	args = append(args, "--voice-cmd", VoiceCmdTemplate(s.VoiceBin, voiceProfile))
 	return runner.Cmd{Name: s.VideoPython, Args: args, Dir: s.VideoRepo, Env: env(s)}
+}
+
+// RemixCmd puts a new audio mix (music, music volume) on the finished render fromMP4 and writes
+// outMP4 (make-video-free `remix`): the picture is copied, nothing is rendered again. The voices
+// are the ones make_video.py recorded in workDir.
+func RemixCmd(s config.Settings, script, workDir, fromMP4, outMP4, music string) runner.Cmd {
+	args := []string{"-m", "history_shorts", "remix", "--script", script, "--video", fromMP4, "--out", outMP4}
+	if manifest := filepath.Join(workDir, "audio_manifest.json"); fileExists(manifest) {
+		args = append(args, "--audio", manifest)
+	}
+	if m := config.MusicPath(s, music); m != "" {
+		args = append(args, "--music", m, "--music-volume", strconv.FormatFloat(s.MusicVolume, 'f', 2, 64))
+	}
+	return runner.Cmd{Name: s.VideoPython, Args: args, Dir: s.VideoRepo, Env: env(s)}
+}
+
+// RemixSupported reports whether make-video-free has the `remix` command.
+func RemixSupported(ctx context.Context, s config.Settings, r runner.Runner) bool {
+	c := hs(s, "remix", "--help")
+	c.Timeout = 10 * time.Second
+	res, err := r.Run(ctx, c, nil)
+	return err == nil && res.ExitCode == 0 && strings.Contains(res.Output, "--video")
+}
+
+func fileExists(p string) bool {
+	st, err := os.Stat(p)
+	return err == nil && !st.IsDir()
 }
 
 var safeArg = regexp.MustCompile(`^[A-Za-z0-9_./-]+$`)

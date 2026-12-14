@@ -8,22 +8,24 @@ import (
 
 // Render is one run of the pipeline (full render or frame preview).
 type Render struct {
-	ID         int64
-	VideoID    int64
-	Version    int
-	Kind       string // "render" | "preview"
-	MP4Path    string
-	ReportPath string
-	LogPath    string
-	State      string // "RUNNING" | "DONE" | "FAILED" | "CANCELED"
-	Error      string
-	Seconds    float64
-	StartedAt  time.Time
-	FinishedAt *time.Time
-	Checks     []string // ffprobe warnings for a finished render (Vietnamese); empty = fine or not checked
+	ID          int64
+	VideoID     int64
+	Version     int
+	Kind        string // "render" | "preview"
+	MP4Path     string
+	ReportPath  string
+	LogPath     string
+	State       string // "RUNNING" | "DONE" | "FAILED" | "CANCELED"
+	Error       string
+	Seconds     float64
+	StartedAt   time.Time
+	FinishedAt  *time.Time
+	Checks      []string // ffprobe warnings for a finished render (Vietnamese); empty = fine or not checked
+	Music       string   // music file name the render used ("" = none)
+	MusicVolume float64  // music volume it used; 0 = not recorded (renders before store v5)
 }
 
-const renderCols = `id, video_id, version, kind, mp4_path, report_path, log_path, state, error, seconds, started_at, finished_at, checks`
+const renderCols = `id, video_id, version, kind, mp4_path, report_path, log_path, state, error, seconds, started_at, finished_at, checks, music, music_volume`
 
 func scanRender(r scanner) (Render, error) {
 	var x Render
@@ -31,7 +33,7 @@ func scanRender(r scanner) (Render, error) {
 	var finished sql.NullString
 	var checks string
 	err := r.Scan(&x.ID, &x.VideoID, &x.Version, &x.Kind, &x.MP4Path, &x.ReportPath, &x.LogPath, &x.State,
-		&x.Error, &x.Seconds, &started, &finished, &checks)
+		&x.Error, &x.Seconds, &started, &finished, &checks, &x.Music, &x.MusicVolume)
 	if checks != "" {
 		x.Checks = strings.Split(checks, "\n")
 	}
@@ -53,9 +55,9 @@ func (s *Store) AddRender(r *Render) error {
 		finished = fmtTime(*r.FinishedAt)
 	}
 	res, err := s.db.Exec(`INSERT INTO renders (video_id, version, kind, mp4_path, report_path, log_path, state,
-		error, seconds, started_at, finished_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+		error, seconds, started_at, finished_at, music, music_volume) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		r.VideoID, r.Version, r.Kind, r.MP4Path, r.ReportPath, r.LogPath, r.State, r.Error, r.Seconds,
-		fmtTime(r.StartedAt), finished)
+		fmtTime(r.StartedAt), finished, r.Music, r.MusicVolume)
 	if err != nil {
 		return err
 	}
