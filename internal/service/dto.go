@@ -138,4 +138,7 @@ type VideoDetail struct {
 	Chat           []workspace.ChatMessage   `json:"chat"`
 	LogTail        []string                  `json:"logTail"`
 	Progress       *ProgressDTO              `json:"progress"`
+	// MusicOnly: since the last render only the music (or its volume) changed, so Render mixes
+	// the audio again in seconds instead of rendering.
+	MusicOnly bool `json:"musicOnly"`
 }

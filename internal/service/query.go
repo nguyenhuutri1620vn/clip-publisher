@@ -158,6 +158,9 @@ func (s *Service) Detail(videoID int64) (VideoDetail, error) {
 			}
 		}
 	}
+	if v.Editable && v.Status != store.StatusRendering {
+		d.MusicOnly = s.remixSource(v, sc, v.Music, s.d.Settings()) != nil
+	}
 	return d, nil
 }
 

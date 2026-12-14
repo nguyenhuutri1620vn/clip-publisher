@@ -2,8 +2,12 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +16,7 @@ import (
 
 	"clip-publisher/internal/config"
 	"clip-publisher/internal/pipeline"
+	"clip-publisher/internal/runner"
 	"clip-publisher/internal/scriptmodel"
 	"clip-publisher/internal/store"
 	"clip-publisher/internal/workspace"
@@ -152,7 +157,13 @@ func (s *Service) render(videoID int64) error {
 			return err
 		}
 	}
-	r := store.Render{VideoID: videoID, Version: v.CurrentVersion, Kind: "render", State: "RUNNING"}
+	// A change of music (or music volume) only needs the audio mixed again on the last render.
+	from := s.remixSource(v, sc, music, set)
+	if from != nil && !pipeline.RemixSupported(context.Background(), set, s.d.Runner) {
+		from = nil
+	}
+	m, vol := musicKey(music, set.MusicVolume)
+	r := store.Render{VideoID: videoID, Version: v.CurrentVersion, Kind: "render", State: "RUNNING", Music: m, MusicVolume: vol}
 	if err := s.d.Store.AddRender(&r); err != nil {
 		return err
 	}
@@ -183,7 +194,7 @@ func (s *Service) render(videoID int64) error {
 		s.mu.Unlock()
 		s.emitProgress(videoID)
 		s.changed(videoID)
-		s.renderJob(ctx, videoID, v.Title, r, job, ver.ScriptPath, voiceDir, voice, music, set, p)
+		s.renderJob(ctx, videoID, v.Title, r, job, ver.ScriptPath, voiceDir, voice, music, set, p, from)
 		s.clearProgress(videoID)
 		s.changed(videoID)
 		return nil
@@ -196,7 +207,7 @@ func (s *Service) render(videoID int64) error {
 }
 
 func (s *Service) renderJob(ctx context.Context, videoID int64, title string, r store.Render, job store.Job,
-	script, voiceDir, voice, music string, set config.Settings, p *ProgressDTO) {
+	script, voiceDir, voice, music string, set config.Settings, p *ProgressDTO, from *store.Render) {
 	start := time.Now()
 	var logMu sync.Mutex
 	_ = os.MkdirAll(filepath.Dir(r.LogPath), 0o755)
@@ -216,9 +227,7 @@ func (s *Service) renderJob(ctx context.Context, videoID int64, title string, r 
 		s.logJob(videoID, "render", "FAILED", secs, msg)
 		return
 	}
-	cmd := pipeline.RenderCmd(set, script, voiceDir, r.MP4Path, config.VoiceProfilePath(set, voice), music)
-	cmd.OnStart = s.recordPID(job.ID)
-	res, err := s.d.Runner.Run(ctx, cmd, func(line string) {
+	feed := func(line string) {
 		logMu.Lock()
 		if logf != nil {
 			fmt.Fprintln(logf, line)
@@ -231,7 +240,36 @@ func (s *Service) renderJob(ctx context.Context, videoID int64, title string, r 
 		if changed {
 			s.emitProgress(videoID)
 		}
-	})
+	}
+	kind := "render"
+	var res runner.Result
+	var err error
+	remixed := false
+	if from != nil {
+		// Only the music changed: mix the audio again on the last render's picture (seconds).
+		feed("Chỉ đổi nhạc: giữ nguyên hình của " + filepath.Base(from.MP4Path) + ", trộn lại tiếng")
+		rc := pipeline.RemixCmd(set, script, voiceDir, from.MP4Path, r.MP4Path, music)
+		rc.OnStart = s.recordPID(job.ID)
+		res, err = s.d.Runner.Run(ctx, rc, feed)
+		_, statErr := os.Stat(r.MP4Path)
+		switch {
+		case ctx.Err() != nil:
+		case err == nil && res.ExitCode == 0 && statErr == nil:
+			remixed, kind = true, "remix"
+		default:
+			why := lastMeaningful(res.Output)
+			if err != nil {
+				why = err.Error()
+			}
+			s.d.Log.Warn("remix failed, rendering in full", "video", videoID, "error", why)
+			feed("Không trộn lại được tiếng (" + why + "), render đầy đủ")
+		}
+	}
+	if !remixed && ctx.Err() == nil {
+		cmd := pipeline.RenderCmd(set, script, voiceDir, r.MP4Path, config.VoiceProfilePath(set, voice), music)
+		cmd.OnStart = s.recordPID(job.ID)
+		res, err = s.d.Runner.Run(ctx, cmd, feed)
+	}
 	if logf != nil {
 		logf.Close()
 	}
@@ -245,7 +283,7 @@ func (s *Service) renderJob(ctx context.Context, videoID int64, title string, r 
 		_ = s.d.Store.FinishRender(r.ID, "CANCELED", "", secs)
 		_ = s.d.Store.SetJobState(job.ID, "CANCELED", "")
 		_ = s.d.Store.SetStatus(videoID, store.StatusScriptReview, "Đã huỷ render")
-		s.logJob(videoID, "render", "CANCELED", secs, "")
+		s.logJob(videoID, kind, "CANCELED", secs, "")
 	case err != nil || res.ExitCode != 0 || statErr != nil:
 		msg := lastMeaningful(res.Output)
 		if err != nil {
@@ -257,10 +295,10 @@ func (s *Service) renderJob(ctx context.Context, videoID int64, title string, r 
 		_ = s.d.Store.FinishRender(r.ID, "FAILED", msg, secs)
 		_ = s.d.Store.SetJobState(job.ID, "FAILED", msg)
 		_ = s.d.Store.SetStatus(videoID, store.StatusFailed, fmt.Sprintf("Render (%s): %s", step, msg))
-		s.logJob(videoID, "render", "FAILED", secs, fmt.Sprintf("%s: %s", step, msg))
+		s.logJob(videoID, kind, "FAILED", secs, fmt.Sprintf("%s: %s", step, msg))
 	default:
 		_ = s.d.Store.FinishRender(r.ID, "DONE", "", secs)
-		s.logJob(videoID, "render", "DONE", secs, "")
+		s.logJob(videoID, kind, "DONE", secs, "")
 		checks := s.checkVideo(videoID, r)
 		_ = s.d.Store.SetJobState(job.ID, "DONE", "")
 		_ = s.d.Store.SetStatus(videoID, store.StatusReady, "")
@@ -448,4 +486,77 @@ func (s *Service) renderShotErrors(ctx context.Context, script string) []string 
 		return nil
 	}
 	return errs
+}
+
+// musicKey is what a render's audio depends on of the music: the file name and, with music, the
+// volume (rounded as it is passed to make_video.py). No music has no volume.
+func musicKey(music string, volume float64) (string, float64) {
+	if music == "" {
+		return "", 0
+	}
+	return music, math.Round(volume*100) / 100
+}
+
+// remixSource is the finished render that a music-only change can reuse (make-video-free
+// `remix`), or nil: the newest done render of the current version, whose mp4 and report are
+// still there, with every voice already recorded, and made with other music or another volume.
+// Renders from before store v5 did not record their music: their report's music hash is used.
+func (s *Service) remixSource(v store.Video, sc *scriptmodel.Script, music string, set config.Settings) *store.Render {
+	rs, err := s.d.Store.ListRenders(v.ID)
+	if err != nil {
+		return nil
+	}
+	var last *store.Render
+	for i := range rs {
+		if rs[i].Kind == "render" && rs[i].State == "DONE" {
+			last = &rs[i]
+			break
+		}
+	}
+	if last == nil || last.Version != v.CurrentVersion || sc == nil {
+		return nil
+	}
+	for _, p := range []string{last.MP4Path, last.ReportPath} {
+		if _, err := os.Stat(p); err != nil {
+			return nil
+		}
+	}
+	if pipeline.PendingVoices(workspace.VoiceDir(s.videoDir(v)), sc) != 0 {
+		return nil
+	}
+	m, vol := musicKey(music, set.MusicVolume)
+	if last.MusicVolume == 0 && last.Music == "" { // not recorded: compare the music file only
+		if sameMusicFile(last.ReportPath, config.MusicPath(set, music)) {
+			return nil
+		}
+		return last
+	}
+	if last.Music == m && last.MusicVolume == vol {
+		return nil // nothing about the music changed: a full render was asked for
+	}
+	return last
+}
+
+// sameMusicFile reports whether the render behind report used the music file path ("" = none),
+// by the report's music_sha256. Unknown counts as the same (no shortcut).
+func sameMusicFile(report, path string) bool {
+	b, err := os.ReadFile(report)
+	if err != nil {
+		return true
+	}
+	var rep struct {
+		MusicSHA *string `json:"music_sha256"`
+	}
+	if json.Unmarshal(b, &rep) != nil {
+		return true
+	}
+	if path == "" {
+		return rep.MusicSHA == nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil || rep.MusicSHA == nil {
+		return rep.MusicSHA == nil && err != nil
+	}
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:]) == *rep.MusicSHA
 }

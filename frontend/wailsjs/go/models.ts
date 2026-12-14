@@ -512,6 +512,7 @@ export namespace service {
 	    chat: workspace.ChatMessage[];
 	    logTail: string[];
 	    progress?: ProgressDTO;
+	    musicOnly: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new VideoDetail(source);
@@ -533,6 +534,7 @@ export namespace service {
 	        this.chat = this.convertValues(source["chat"], workspace.ChatMessage);
 	        this.logTail = source["logTail"];
 	        this.progress = this.convertValues(source["progress"], ProgressDTO);
+	        this.musicOnly = source["musicOnly"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

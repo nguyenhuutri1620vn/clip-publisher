@@ -253,3 +253,16 @@ func TestRenderChecks(t *testing.T) {
 		t.Fatalf("%q", got.Checks)
 	}
 }
+
+func TestRenderMusic(t *testing.T) {
+	s, _ := openTemp(t)
+	v := newVideo(t, s, "m")
+	r := Render{VideoID: v.ID, Version: 1, Kind: "render", State: "DONE", Music: "sao_meo.mp3", MusicVolume: 0.3}
+	if err := s.AddRender(&r); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := s.GetRender(r.ID)
+	if got.Music != "sao_meo.mp3" || got.MusicVolume != 0.3 {
+		t.Fatalf("%+v", got)
+	}
+}

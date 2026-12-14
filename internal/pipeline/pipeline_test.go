@@ -313,3 +313,25 @@ func TestDoctorArtworkDir(t *testing.T) {
 		t.Fatalf("%+v", bad)
 	}
 }
+
+func TestRemixCmd(t *testing.T) {
+	work := t.TempDir()
+	os.WriteFile(filepath.Join(work, "audio_manifest.json"), []byte("{}"), 0o644)
+	s := st
+	s.MusicVolume = 0.3
+	c := RemixCmd(s, "/w/script.v2.json", work, "/w/renders/v2-r5.mp4", "/w/renders/v2-r6.mp4", "nen.mp3")
+	got := strings.Join(c.Args, " ")
+	for _, want := range []string{"-m history_shorts remix --script /w/script.v2.json --video /w/renders/v2-r5.mp4 --out /w/renders/v2-r6.mp4",
+		"--audio " + filepath.Join(work, "audio_manifest.json"), "--music ", "nen.mp3 --music-volume 0.30"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in %q", want, got)
+		}
+	}
+	if c.Name != s.VideoPython || c.Dir != s.VideoRepo {
+		t.Fatalf("%+v", c)
+	}
+	quiet := strings.Join(RemixCmd(s, "/w/s.json", t.TempDir(), "/a.mp4", "/b.mp4", "").Args, " ")
+	if strings.Contains(quiet, "--music") || strings.Contains(quiet, "--audio") {
+		t.Fatalf("%q", quiet)
+	}
+}

@@ -67,7 +67,7 @@ func PendingVoices(voiceDir string, s *scriptmodel.Script) int {
 		}
 		txtPath := filepath.Join(voiceDir, sl.ID+".txt")
 		txt, err := os.ReadFile(txtPath)
-		if err != nil || string(txt) != narrationFile(sl.Narration) {
+		if err != nil || string(txt) != NarrationFile(sl.Narration) {
 			n++ // export-narration writes it now, newer than any voice
 			continue
 		}
@@ -80,10 +80,10 @@ func PendingVoices(voiceDir string, s *scriptmodel.Script) int {
 	return n
 }
 
-// narrationFile is the .txt export-narration writes (history_shorts/narration.py file_bytes):
+// NarrationFile is the .txt export-narration writes (history_shorts/narration.py file_bytes):
 // LF line endings, no trailing spaces or tabs per line, no leading or trailing blank lines, one
 // final LF. Unicode NFC is not applied; script text from JSON is already NFC in practice.
-func narrationFile(text string) string {
+func NarrationFile(text string) string {
 	text = strings.ReplaceAll(text, "\r\n", "\n")
 	text = strings.ReplaceAll(text, "\r", "\n")
 	lines := strings.Split(text, "\n")
