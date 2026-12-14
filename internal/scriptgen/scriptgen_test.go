@@ -356,3 +356,14 @@ func TestPromptHintsMovingCharacterFix(t *testing.T) {
 		t.Fatal("hint for an unrelated error")
 	}
 }
+
+func TestPromptKeepsHeadsInThePicture(t *testing.T) {
+	p := BuildPrompt("C", nil, Request{Input: "x"})
+	if !strings.Contains(p, "Keep every head inside the picture") || !strings.Contains(p, "720 + s*(baseline - 1.1*height - c)") {
+		t.Fatal("no framing rule")
+	}
+	cut := `ERROR script.json › slides[2].moves[0]: character "due" has its head cut off at the top of the picture in shot "khi-quan"`
+	if p := BuildPrompt("C", nil, Request{Input: "x", Errors: []string{cut}}); !strings.Contains(p, "HOW TO FIX CUT-OFF HEADS") {
+		t.Fatal("no hint for a cut-off head")
+	}
+}

@@ -335,3 +335,11 @@ func TestRemixCmd(t *testing.T) {
 		t.Fatalf("%q", quiet)
 	}
 }
+
+func TestShotErrorsKeepsCutOffHeads(t *testing.T) {
+	out := `ERROR s.json › slides[2].moves[0]: character "due" has its head cut off at the top of the picture in shot "k" (head top at screen y -85, the picture starts at 290, 5.7 s into the shot): lower the camera "y", zoom in less, or make the figure shorter
+1 errors, 0 warnings`
+	if got := ShotErrors(out); len(got) != 1 || !strings.Contains(got[0], "head cut off") {
+		t.Fatalf("%q", got)
+	}
+}
