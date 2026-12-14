@@ -53,6 +53,11 @@ Rules:
   - Shot "transition": "cut", "dissolve", {"kind": "match", "from": "<actor of previous shot>", "to": "<actor of this shot>"}
     or {"kind": "follow", "direction": "left|right|up|down"}. Transitions never add time.
   - A slide without "shot" is its own one-slide shot with its own "scene" (and "transition": "cut" or "dissolve" only).
+  - Keep every head inside the picture. The picture shows canvas y 290-1150 (camera home: x 540, y 720, scale 1);
+    a standing figure's head and headdress reach about 1.1 x "height" above its "baseline", so keep "height" at
+    most about 620 for a figure standing near y 1100. A camera at centre y c and scale s shows canvas y p at
+    screen y 720 + s*(p - c): when zooming in, centre the camera on the figure's head or chest, never its waist
+    or feet, so that 720 + s*(baseline - 1.1*height - c) stays at least 320 for every figure in the shot.
   - Every slide must still SHOW what its narration names. Connecting action between slides is fine, but never invent
     history: movement only stages what the narration says. Arrows and weapons never point or fly at people.
     Keep human figures few (a handful per shot), and move only the ones the story needs.
@@ -104,6 +109,22 @@ Fix it decisively, not by 20 px: keep at least about 300 px between a character 
 character's head over the whole shot (move the walk_to target or the other figure's target farther apart, or
 place them farther apart in the shot's scene); or drop the walk_to or the action; or put the moving character in
 its own shot. Change only the moves and positions named in the errors.`
+
+// headFixHints explain the cut-head rule (make-video-free framing check).
+const headFixHints = `A figure's head is cut off by the top of the picture (canvas y 290 at camera home 540,720, scale 1).
+Its head and headdress reach about 1.1 x "height" above its "baseline"; a camera at centre y c and scale s shows
+canvas y p at screen y 720 + s*(p - c), which must stay at least 320 for the head top. Fix it decisively: raise
+the camera "y" to the figure's head or chest, zoom in less, or make the figure shorter (height about 600 or less
+for a baseline near 1100). Change only the camera moves and figures named in the errors.`
+
+func hasHeadError(errs []string) bool {
+	for _, e := range errs {
+		if strings.Contains(e, "has its head cut off") {
+			return true
+		}
+	}
+	return false
+}
 
 func hasActorError(errs []string) bool {
 	for _, e := range errs {
@@ -162,6 +183,9 @@ func BuildPrompt(contract string, examples []string, r Request) string {
 		w("VALIDATOR ERRORS", strings.Join(r.Errors, "\n"))
 		if hasActorError(r.Errors) {
 			w("HOW TO FIX MOVING-CHARACTER ERRORS", actorFixHints)
+		}
+		if hasHeadError(r.Errors) {
+			w("HOW TO FIX CUT-OFF HEADS", headFixHints)
 		}
 	}
 	if r.Input != "" {

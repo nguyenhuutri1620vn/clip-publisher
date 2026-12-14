@@ -64,9 +64,10 @@ func ShotErrors(output string) []string {
 	errs, _ := ParseValidate(output)
 	var out []string
 	for _, e := range errs {
-		if strings.Contains(e, `character actor "`) &&
+		moving := strings.Contains(e, `character actor "`) &&
 			(strings.Contains(e, "reaches the head of") || strings.Contains(e, "overlaps the") ||
-				strings.Contains(e, "stands in")) {
+				strings.Contains(e, "stands in"))
+		if moving || strings.Contains(e, "has its head cut off") {
 			out = append(out, e)
 		}
 	}
