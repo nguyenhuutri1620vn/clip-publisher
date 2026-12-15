@@ -6,8 +6,9 @@ import Settings from './components/Settings';
 import VideoView from './components/VideoView';
 import ErrorBoundary from './components/ErrorBoundary';
 import ConfirmDelete from './components/ConfirmDelete';
+import ReviewQueue from './components/ReviewQueue';
 
-export type View = {kind: 'video'; id: number} | {kind: 'new'} | {kind: 'settings'} | {kind: 'none'};
+export type View = {kind: 'video'; id: number} | {kind: 'new'} | {kind: 'settings'} | {kind: 'review'} | {kind: 'none'};
 
 export default function App() {
   const [videos, setVideos] = useState<VideoSummary[]>([]);
@@ -64,6 +65,8 @@ export default function App() {
         settingsOpen={view.kind === 'settings'}
         onImport={() => api.ImportExisting().then(refresh).catch(e => setListErr(errText(e)))}
         onDelete={askDelete}
+        onReview={() => setView({kind: 'review'})}
+        reviewOpen={view.kind === 'review'}
       />
       {deleting && (
         <ConfirmDelete video={deleting} onDone={gone => {
@@ -78,6 +81,9 @@ export default function App() {
         {listErr && !startErr && <div className="banner error" style={{margin: 16}}>{listErr}</div>}
         {!startErr && view.kind === 'new' && <NewVideo onCreated={id => { refresh(); setView({kind: 'video', id}); }}/>}
         {!startErr && view.kind === 'settings' && <Settings/>}
+        {!startErr && view.kind === 'review' && (
+          <ReviewQueue videos={videos} onExit={() => setView({kind: 'none'})} onDelete={askDelete}/>
+        )}
         {!startErr && view.kind === 'video' && (
           <VideoView key={view.id} id={view.id} onGone={() => { refresh(); setView({kind: 'none'}); }}
                      onDelete={() => askDelete(view.id)}/>

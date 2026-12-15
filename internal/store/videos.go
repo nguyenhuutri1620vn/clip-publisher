@@ -34,19 +34,21 @@ type Video struct {
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	CleanedAt      time.Time // zero = heavy files not cleaned up (or rendered again since)
+	ApprovedAt     time.Time // zero = the finished video is not approved (FR-4.5)
 }
 
 const videoCols = `id, slug, title, origin, source_path, status, status_detail, voice_profile, music,
-	current_version, editable, hidden, created_at, updated_at, cleaned_at`
+	current_version, editable, hidden, created_at, updated_at, cleaned_at, approved_at`
 
 type scanner interface{ Scan(...any) error }
 
 func scanVideo(r scanner) (Video, error) {
 	var v Video
-	var created, updated, cleaned string
+	var created, updated, cleaned, approved string
 	err := r.Scan(&v.ID, &v.Slug, &v.Title, &v.Origin, &v.SourcePath, &v.Status, &v.StatusDetail,
-		&v.VoiceProfile, &v.Music, &v.CurrentVersion, &v.Editable, &v.Hidden, &created, &updated, &cleaned)
+		&v.VoiceProfile, &v.Music, &v.CurrentVersion, &v.Editable, &v.Hidden, &created, &updated, &cleaned, &approved)
 	v.CreatedAt, v.UpdatedAt, v.CleanedAt = parseTime(created), parseTime(updated), parseTime(cleaned)
+	v.ApprovedAt = parseTime(approved)
 	return v, err
 }
 

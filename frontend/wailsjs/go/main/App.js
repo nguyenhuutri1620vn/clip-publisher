@@ -142,6 +142,10 @@ export function SaveSettings(arg1) {
   return window['go']['main']['App']['SaveSettings'](arg1);
 }
 
+export function SetApproved(arg1, arg2) {
+  return window['go']['main']['App']['SetApproved'](arg1, arg2);
+}
+
 export function SetEpisode(arg1, arg2) {
   return window['go']['main']['App']['SetEpisode'](arg1, arg2);
 }

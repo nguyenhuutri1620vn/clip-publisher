@@ -394,3 +394,10 @@ button.link.danger { color: var(--red); }
 .batch-name { font-weight: 600; white-space: nowrap; }
 .batch-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .batch-preview { margin-left: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.review { display: flex; flex-direction: column; min-height: 100%; }
+.review-bar { display: flex; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 0.5px solid var(--separator); position: sticky; top: 0; background: var(--content-bg); z-index: 5; flex-wrap: wrap; }
+.review-keys { margin-left: auto; }
+.review-keys kbd { font: inherit; font-size: 11px; padding: 0 5px; border: 0.5px solid var(--separator); border-radius: 4px; margin: 0 1px; }
+.review-note { margin: 8px 16px 0; }
+.tag.ok { color: var(--green); }

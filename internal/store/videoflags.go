@@ -35,3 +35,13 @@ func (s *Store) TakeAutoRender(videoID int64) (bool, error) {
 	n, err := res.RowsAffected()
 	return n > 0, err
 }
+
+// SetApproved marks a video's finished render as approved by the owner, or clears the mark.
+func (s *Store) SetApproved(videoID int64, on bool) error {
+	at := ""
+	if on {
+		at = fmtTime(now())
+	}
+	_, err := s.db.Exec(`UPDATE videos SET approved_at = ? WHERE id = ?`, at, videoID)
+	return err
+}

@@ -114,6 +114,15 @@ func (s *Store) migrate() error {
 			return err
 		}
 	}
+	if v < 8 {
+		// v8: when the owner approved the finished video ("" = not approved).
+		if _, err := s.db.Exec("ALTER TABLE videos ADD COLUMN approved_at TEXT NOT NULL DEFAULT ''"); err != nil {
+			return fmt.Errorf("migrate v8: %w", err)
+		}
+		if _, err := s.db.Exec("PRAGMA user_version = 8"); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
