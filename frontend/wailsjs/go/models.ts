@@ -341,6 +341,28 @@ export namespace service {
 		    return a;
 		}
 	}
+	export class PostDTO {
+	    key: string;
+	    label: string;
+	    uploadUrl: string;
+	    posted: boolean;
+	    postedAt: string;
+	    url: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new PostDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.key = source["key"];
+	        this.label = source["label"];
+	        this.uploadUrl = source["uploadUrl"];
+	        this.posted = source["posted"];
+	        this.postedAt = source["postedAt"];
+	        this.url = source["url"];
+	    }
+	}
 	export class ProgressDTO {
 	    step: string;
 	    voiceDone: number;
@@ -530,6 +552,7 @@ export namespace service {
 	    location: string;
 	    cleaned: boolean;
 	    approved: boolean;
+	    posted: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new VideoSummary(source);
@@ -550,6 +573,7 @@ export namespace service {
 	        this.location = source["location"];
 	        this.cleaned = source["cleaned"];
 	        this.approved = source["approved"];
+	        this.posted = source["posted"];
 	    }
 	}
 	export class VideoDetail {
@@ -570,6 +594,7 @@ export namespace service {
 	    musicOnly: boolean;
 	    caption: string;
 	    episode: number;
+	    posts: PostDTO[];
 	    captionMax: number;
 	    captionTags: string[];
 	
@@ -596,6 +621,7 @@ export namespace service {
 	        this.musicOnly = source["musicOnly"];
 	        this.caption = source["caption"];
 	        this.episode = source["episode"];
+	        this.posts = this.convertValues(source["posts"], PostDTO);
 	        this.captionMax = source["captionMax"];
 	        this.captionTags = source["captionTags"];
 	    }

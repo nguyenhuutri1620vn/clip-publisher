@@ -52,7 +52,11 @@ export function ListVideos():Promise<Array<service.VideoSummary>>;
 
 export function ListVoices():Promise<Array<string>>;
 
+export function MarkPosted(arg1:number,arg2:string,arg3:string):Promise<void>;
+
 export function OpenFolder(arg1:number):Promise<void>;
+
+export function OpenUploadPage(arg1:string):Promise<void>;
 
 export function PickPhoto(arg1:number,arg2:string,arg3:photos.Candidate):Promise<void>;
 
@@ -70,6 +74,8 @@ export function RestoreVersion(arg1:number,arg2:number):Promise<void>;
 
 export function Retry(arg1:number):Promise<void>;
 
+export function RevealVideoFile(arg1:number):Promise<void>;
+
 export function RunDoctor():Promise<Array<pipeline.Check>>;
 
 export function SaveCaption(arg1:number,arg2:string):Promise<void>;
@@ -83,5 +89,7 @@ export function SetEpisode(arg1:number,arg2:number):Promise<void>;
 export function SetMusic(arg1:number,arg2:string):Promise<void>;
 
 export function StartupError():Promise<string>;
+
+export function UnmarkPosted(arg1:number,arg2:string):Promise<void>;
 
 export function WriteCaption(arg1:number):Promise<string>;

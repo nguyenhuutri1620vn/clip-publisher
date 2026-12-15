@@ -123,6 +123,21 @@ func (s *Store) migrate() error {
 			return err
 		}
 	}
+	if v < 9 {
+		// v9: where each video was posted by hand (FR-5.6), one row per platform.
+		if _, err := s.db.Exec(`CREATE TABLE posts (
+			video_id  INTEGER NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+			platform  TEXT NOT NULL,
+			posted_at TEXT NOT NULL,
+			url       TEXT NOT NULL DEFAULT '',
+			PRIMARY KEY (video_id, platform)
+		)`); err != nil {
+			return fmt.Errorf("migrate v9: %w", err)
+		}
+		if _, err := s.db.Exec("PRAGMA user_version = 9"); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

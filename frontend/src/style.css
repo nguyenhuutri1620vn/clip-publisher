@@ -401,3 +401,16 @@ button.link.danger { color: var(--red); }
 .review-keys kbd { font: inherit; font-size: 11px; padding: 0 5px; border: 0.5px solid var(--separator); border-radius: 4px; margin: 0 1px; }
 .review-note { margin: 8px 16px 0; }
 .tag.ok { color: var(--green); }
+
+.posting { margin-top: 16px; display: flex; flex-direction: column; gap: 6px; }
+.posting-head { display: flex; gap: 10px; align-items: baseline; }
+.posting-head button { margin-left: auto; }
+.posting-list { list-style: none; margin: 0; padding: 0; border: 0.5px solid var(--separator); border-radius: var(--r-sm); }
+.posting-list li { display: flex; gap: 8px; align-items: center; padding: 6px 10px; }
+.posting-list li + li { border-top: 0.5px solid var(--separator); }
+.posting-name { width: 72px; font-weight: 600; flex-shrink: 0; }
+.posting-list button { white-space: nowrap; flex-shrink: 0; }
+.posting-list input { flex: 1; min-width: 80px; }
+.posting-link { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent); }
+.warn-text { color: var(--orange); }
+.link-btn { background: none; border: 0; color: var(--accent); padding: 0 4px; cursor: pointer; margin-left: auto; }

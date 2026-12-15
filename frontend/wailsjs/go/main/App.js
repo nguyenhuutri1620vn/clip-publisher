@@ -94,8 +94,16 @@ export function ListVoices() {
   return window['go']['main']['App']['ListVoices']();
 }
 
+export function MarkPosted(arg1, arg2, arg3) {
+  return window['go']['main']['App']['MarkPosted'](arg1, arg2, arg3);
+}
+
 export function OpenFolder(arg1) {
   return window['go']['main']['App']['OpenFolder'](arg1);
+}
+
+export function OpenUploadPage(arg1) {
+  return window['go']['main']['App']['OpenUploadPage'](arg1);
 }
 
 export function PickPhoto(arg1, arg2, arg3) {
@@ -130,6 +138,10 @@ export function Retry(arg1) {
   return window['go']['main']['App']['Retry'](arg1);
 }
 
+export function RevealVideoFile(arg1) {
+  return window['go']['main']['App']['RevealVideoFile'](arg1);
+}
+
 export function RunDoctor() {
   return window['go']['main']['App']['RunDoctor']();
 }
@@ -156,6 +168,10 @@ export function SetMusic(arg1, arg2) {
 
 export function StartupError() {
   return window['go']['main']['App']['StartupError']();
+}
+
+export function UnmarkPosted(arg1, arg2) {
+  return window['go']['main']['App']['UnmarkPosted'](arg1, arg2);
 }
 
 export function WriteCaption(arg1) {

@@ -22,7 +22,7 @@ func (s *Service) summary(v store.Video) VideoSummary {
 	out := VideoSummary{ID: v.ID, Title: v.Title, Status: string(v.Status), StatusDetail: v.StatusDetail,
 		Origin: v.Origin, Editable: v.Editable, UpdatedAt: v.UpdatedAt.Format(time.RFC3339),
 		ThumbURL: media.ThumbURL(v.ID), QueuePos: s.renderQ.Position(renderKey(v.ID)),
-		Location: s.trashTarget(v), Cleaned: !v.CleanedAt.IsZero(), Approved: !v.ApprovedAt.IsZero()}
+		Location: s.trashTarget(v), Cleaned: !v.CleanedAt.IsZero(), Approved: !v.ApprovedAt.IsZero(), Posted: []string{}}
 	if r, err := s.d.Store.LatestRender(v.ID, "render"); err == nil && r.State == "DONE" {
 		out.Duration = s.renderDuration(r.ReportPath)
 	}
@@ -39,8 +39,13 @@ func (s *Service) List() ([]VideoSummary, error) {
 		return nil, err
 	}
 	out := make([]VideoSummary, 0, len(vs))
+	posted := s.postedOn()
 	for _, v := range vs {
-		out = append(out, s.summary(v))
+		sum := s.summary(v)
+		if p := posted[v.ID]; p != nil {
+			sum.Posted = p
+		}
+		out = append(out, sum)
 	}
 	return out, nil
 }
@@ -57,6 +62,12 @@ func (s *Service) Detail(videoID int64) (VideoDetail, error) {
 	dir := s.videoDir(v)
 	d.Caption, d.CaptionMax, d.CaptionTags = caption.Read(dir), caption.MaxChars, caption.Hashtags
 	d.Episode, _ = s.d.Store.Episode(videoID)
+	d.Posts = s.postDTOs(videoID)
+	for _, p := range d.Posts {
+		if p.Posted {
+			d.Video.Posted = append(d.Video.Posted, p.Key)
+		}
+	}
 
 	vers, _ := s.d.Store.ListVersions(videoID)
 	for _, ver := range vers {

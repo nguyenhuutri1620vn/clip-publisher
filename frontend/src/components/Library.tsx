@@ -23,6 +23,8 @@ const filters: {key: string; label: string; match: (v: VideoSummary) => boolean}
   {key: 'running', label: 'Đang chạy', match: v => ['GENERATING_SCRIPT', 'DRAWING_ARTWORK', 'RENDERING'].includes(v.status) || v.queuePos > 0},
   {key: 'ready', label: 'Sẵn sàng', match: v => v.status === 'READY'},
   {key: 'approved', label: 'Đã duyệt', match: v => v.approved},
+  {key: 'unposted', label: 'Chưa đăng', match: v => v.approved && (v.posted ?? []).length === 0},
+  {key: 'posted', label: 'Đã đăng', match: v => (v.posted ?? []).length > 0},
   {key: 'failed', label: 'Lỗi', match: v => v.status === 'FAILED'},
   {key: 'cleaned', label: 'Đã dọn', match: v => v.cleaned},
 ];
@@ -75,7 +77,12 @@ export default function Library({videos, selected, onSelect, onNew, onSettings, 
                 <span>{fmtRelative(v.updatedAt)}</span>
                 {!v.editable && <span className="tag">Chỉ xem</span>}
                 {v.cleaned && <span className="tag" title="Đã dọn dung lượng · bấm Render để tạo lại">Đã dọn</span>}
-                {v.approved && <span className="tag ok">Đã duyệt</span>}
+                {v.approved && (v.posted ?? []).length === 0 && <span className="tag ok">Đã duyệt</span>}
+                {(v.posted ?? []).length > 0 && (
+                  <span className="tag ok" title={'Đã đăng: ' + v.posted.join(', ')}>
+                    {v.posted.map(p => ({tiktok: 'TT', youtube: 'YT', facebook: 'FB'} as Record<string, string>)[p] ?? p).join(' ')}
+                  </span>
+                )}
               </div>
             </div>
           </div>

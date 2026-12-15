@@ -40,19 +40,20 @@ func (p ProgressDTO) withTimes() ProgressDTO {
 
 // VideoSummary is one row of the library.
 type VideoSummary struct {
-	ID           int64   `json:"id"`
-	Title        string  `json:"title"`
-	Status       string  `json:"status"`
-	StatusDetail string  `json:"statusDetail"`
-	Origin       string  `json:"origin"`
-	Editable     bool    `json:"editable"`
-	Duration     float64 `json:"duration"`
-	UpdatedAt    string  `json:"updatedAt"`
-	ThumbURL     string  `json:"thumbUrl"`
-	QueuePos     int     `json:"queuePos"` // -1 = not queued, 0 = running, n = waiting
-	Location     string  `json:"location"` // folder that "Xoá" moves to the Trash ("" = nothing on disk)
-	Cleaned      bool    `json:"cleaned"`  // heavy files cleaned up; render again to get the video back
-	Approved     bool    `json:"approved"` // the owner approved the finished video (FR-4.5)
+	ID           int64    `json:"id"`
+	Title        string   `json:"title"`
+	Status       string   `json:"status"`
+	StatusDetail string   `json:"statusDetail"`
+	Origin       string   `json:"origin"`
+	Editable     bool     `json:"editable"`
+	Duration     float64  `json:"duration"`
+	UpdatedAt    string   `json:"updatedAt"`
+	ThumbURL     string   `json:"thumbUrl"`
+	QueuePos     int      `json:"queuePos"` // -1 = not queued, 0 = running, n = waiting
+	Location     string   `json:"location"` // folder that "Xoá" moves to the Trash ("" = nothing on disk)
+	Cleaned      bool     `json:"cleaned"`  // heavy files cleaned up; render again to get the video back
+	Approved     bool     `json:"approved"` // the owner approved the finished video (FR-4.5)
+	Posted       []string `json:"posted"`   // platform keys it was posted on (FR-5.6)
 }
 
 // SlideDTO is one slide card.
@@ -143,8 +144,9 @@ type VideoDetail struct {
 	// the audio again in seconds instead of rendering.
 	MusicOnly bool `json:"musicOnly"`
 	// Caption is the saved post caption ("" = none yet); CaptionMax and CaptionTags are its rules.
-	Caption     string   `json:"caption"`
-	Episode     int      `json:"episode"` // 0 = none yet (given on the first caption)
-	CaptionMax  int      `json:"captionMax"`
-	CaptionTags []string `json:"captionTags"`
+	Caption     string    `json:"caption"`
+	Episode     int       `json:"episode"` // 0 = none yet (given on the first caption)
+	Posts       []PostDTO `json:"posts"`   // the posting pack, one entry per platform
+	CaptionMax  int       `json:"captionMax"`
+	CaptionTags []string  `json:"captionTags"`
 }

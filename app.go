@@ -222,6 +222,37 @@ func (a *App) SetApproved(id int64, on bool) error {
 	return a.call(func() error { return a.svc.SetApproved(id, on) })
 }
 
+// MarkPosted records that the owner posted the video on a platform (link optional).
+func (a *App) MarkPosted(id int64, platform, link string) error {
+	return a.call(func() error { return a.svc.MarkPosted(id, platform, link) })
+}
+
+// UnmarkPosted takes a "posted" mark back.
+func (a *App) UnmarkPosted(id int64, platform string) error {
+	return a.call(func() error { return a.svc.UnmarkPosted(id, platform) })
+}
+
+// OpenUploadPage opens the platform's upload page in the default browser.
+func (a *App) OpenUploadPage(platform string) error {
+	u, err := service.UploadURL(platform)
+	if err != nil {
+		return err
+	}
+	runtime.BrowserOpenURL(a.ctx, u)
+	return nil
+}
+
+// RevealVideoFile shows the mp4 to upload, selected in Finder, ready to drag into the upload page.
+func (a *App) RevealVideoFile(id int64) error {
+	return a.call(func() error {
+		path, err := a.svc.PostingFile(id)
+		if err != nil {
+			return err
+		}
+		return exec.Command("/usr/bin/open", "-R", path).Run()
+	})
+}
+
 func (a *App) Chat(id int64, message string) error {
 	return a.call(func() error { return a.svc.Chat(id, message) })
 }
