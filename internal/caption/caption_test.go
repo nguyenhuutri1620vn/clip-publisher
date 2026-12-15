@@ -62,7 +62,7 @@ func TestProblems(t *testing.T) {
 
 func TestPromptGivesTheBudgetAndNarration(t *testing.T) {
 	p := Prompt(Input{Title: "Nguyễn Thị Duệ", Narration: []string{"Câu một.", "Câu hai."}}, "")
-	for _, want := range []string{"hard limit: 100 characters", "#lichsuvietnam #matsu", "aim for 20 to 45 characters", "Nguyễn Thị Duệ", "Câu một.\nCâu hai."} {
+	for _, want := range []string{"hard limit: 78 characters", "#lichsuvietnam #matsu", "aim for 20 to 45 characters", "Nguyễn Thị Duệ", "Câu một.\nCâu hai."} {
 		if !strings.Contains(p, want) {
 			t.Errorf("prompt lacks %q", want)
 		}
@@ -107,5 +107,32 @@ func TestRead(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, FileName), []byte("Hay #matsu\n"), 0o644)
 	if Read(dir) != "Hay #matsu" {
 		t.Fatal(Read(dir))
+	}
+}
+
+func TestEpisodePrefix(t *testing.T) {
+	if got := WithEpisode("Ep 3 |  Câu hỏi? #matsu", 44); got != "Ep 44 | Câu hỏi? #matsu" {
+		t.Fatalf("got %q", got)
+	}
+	if got := WithEpisode("Câu hỏi?", 45); got != "Ep 45 | Câu hỏi?" {
+		t.Fatalf("got %q", got)
+	}
+	if got := WithEpisode("ep 45| Câu hỏi?", 0); got != "Câu hỏi?" {
+		t.Fatalf("got %q", got)
+	}
+	if got := Compose(44, "Cầu do người Nhật dựng, sao lại gọi là chùa?"); got != "Ep 44 | Cầu do người Nhật dựng, sao lại gọi là chùa? #lichsuvietnam #matsu" {
+		t.Fatalf("got %q", got)
+	}
+	if p := Prompt(Input{Episode: 44}, ""); !strings.Contains(p, "hard limit: 70 characters") {
+		t.Fatal("episode prefix not taken from the budget")
+	}
+}
+
+func TestWriteStartsWithTheEpisode(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("FAKE_CLAUDE_REPLY", reply(t, dir, "r", "Ep 1 | Vì sao không xưng vua? #lichsuvietnam"))
+	got, err := writer().Write(context.Background(), Input{Episode: 44})
+	if err != nil || got != "Ep 44 | Vì sao không xưng vua? #lichsuvietnam #matsu" {
+		t.Fatalf("%q %v", got, err)
 	}
 }

@@ -96,6 +96,15 @@ func (s *Store) migrate() error {
 			return err
 		}
 	}
+	if v < 6 {
+		// v6: the episode number shown in the post caption ("Ep 44 | …"); 0 = none yet.
+		if _, err := s.db.Exec("ALTER TABLE videos ADD COLUMN episode INTEGER NOT NULL DEFAULT 0"); err != nil {
+			return fmt.Errorf("migrate v6: %w", err)
+		}
+		if _, err := s.db.Exec("PRAGMA user_version = 6"); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

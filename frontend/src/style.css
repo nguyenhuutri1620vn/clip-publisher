@@ -372,11 +372,14 @@ button.link.danger { color: var(--red); }
 .art-failed { flex-basis: 100%; }
 
 /* Posting check (ffprobe) warnings under the player */
-.banner .checks { margin: 4px 0 0; padding-left: 18px; }
+.banner .checks { margin: 4px 0 0; padding-left: 18px; list-style: disc; }
+.banner .checks li { display: list-item; padding: 0; border: 0; }
 .sidebar-search select { width: 100%; margin-top: 6px; }
 
 .caption-box { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
-.caption-head { display: flex; justify-content: space-between; align-items: baseline; }
+.caption-head { display: flex; gap: 12px; align-items: baseline; }
+.caption-head > span { margin-left: auto; }
+.caption-ep input { width: 72px; padding: 2px 6px; }
 .caption-box textarea { resize: vertical; min-height: 44px; line-height: 1.5; }
 .caption-actions { display: flex; gap: 8px; }
 .caption-box .over { color: var(--red); }

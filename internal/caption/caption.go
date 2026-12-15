@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -34,10 +35,31 @@ const minText, maxText = 20, 45
 // maxNarration caps how much narration goes into the prompt.
 const maxNarration = 3000
 
+// FirstEpisode is the episode number of the first video numbered by the app (the channel had
+// posted up to Ep 43 before).
+const FirstEpisode = 44
+
 // Input is what the caption is written from.
 type Input struct {
 	Title     string
 	Narration []string // one entry per slide, in order
+	Episode   int      // > 0: the caption starts with "Ep N | "
+}
+
+// Prefix is the start of an episode's caption ("" for 0).
+func Prefix(episode int) string {
+	if episode <= 0 {
+		return ""
+	}
+	return fmt.Sprintf("Ep %d | ", episode)
+}
+
+var epPrefix = regexp.MustCompile(`(?i)^\s*ep\s*\d+\s*\|\s*`)
+
+// WithEpisode puts "Ep N | " at the start of a caption, replacing any episode prefix it has
+// (episode 0 removes it).
+func WithEpisode(caption string, episode int) string {
+	return Prefix(episode) + epPrefix.ReplaceAllString(Normalize(caption), "")
 }
 
 // Len counts characters the way a reader does (runes, not bytes).
@@ -79,35 +101,37 @@ func Prompt(in Input, previous string) string {
 	tags := strings.Join(Hashtags, " ")
 	fmt.Fprintf(&b, `You write the post caption for a Vietnamese history short video (TikTok, YouTube Shorts, Facebook Reels).
 
-Sound like a real young Vietnamese person posting a clip they find cool, talking to friends: casual,
-warm, a little playful or surprised. Not a history book, not a news headline, not an ad.
+Write like a thoughtful Vietnamese storyteller who respects history: serious and natural, the way a
+person speaks, never a textbook line, a news headline or an ad. The caption must make people curious
+enough to watch to the end: hint at the mystery, the paradox or the stakes, and hold back the answer.
 
 Rules:
 - Vietnamese, one line. Keep the text short: aim for %d to %d characters before the hashtags
-  (hard limit: %d characters in total, counting every letter, space, emoji and hashtag).
-- End with exactly these hashtags: %s. No other hashtags.
-- Pick ONE thing from the video that is surprising, funny or touching and react to it the way a
-  person would, in plain everyday words. Vary how you start: a short reaction, a quick question, a
-  playful remark, or the fact itself said casually. Do not lean on one filler word ("ủa", "trời ơi",
-  "thật luôn"): at most one per caption, and often none.
-  Talking to the reader ("mấy bạn", "bạn") is fine.
-- Do not open with a year or a date, do not stack facts, no formal or Sino-Vietnamese heavy words,
-  no stiff template questions like "Bạn có tin không?" or "Bạn có biết?".
-- Only facts the narration states; nothing made up.
-- At most one emoji, only if it fits. No quotation marks around the caption.
+  (hard limit: %d characters for your text alone, spaces included).
+- Write only the text: the app adds the episode number before it and the hashtags %s after it.
+  No hashtags, no "Ep" number.
+- Pick ONE striking thing from the video (a paradox, a hidden reason, an unexpected outcome) and
+  raise the question it leaves open, or state it so the reader wants the rest. Vary the form: a
+  question, an unfinished thought, a quiet contrast.
+- Serious tone: no jokes, no slang or teasing ("ủa", "ghê", "luôn á", "trời ơi"), no laughing emoji.
+  No emoji at all is best.
+- Do not open with a year or a date, do not stack facts, no heavy formal words, no template
+  questions like "Bạn có tin không?" or "Bạn có biết?".
+- Only facts the narration states; nothing made up. No quotation marks around the caption.
 
 Tone, from other videos (do not copy them):
 - Too stiff: "Năm 1428, Lê Lợi trả gươm thần cho Rùa Vàng tại hồ Tả Vọng. Bạn có biết?"
-- Better: "Mượn gươm xong còn đi trả, vua mình uy tín ghê 🐢"
+- Too playful: "Mượn gươm xong còn đi trả, vua mình uy tín ghê 🐢"
+- Better: "Thanh gươm giúp đánh thắng giặc, vì sao lại phải trả về hồ?"
 - Too stiff: "Trận Bạch Đằng 938: chiến thuật cọc gỗ đánh bại quân Nam Hán."
-- Better: "Cắm cọc chờ nước rút, ông Ngô Quyền tính hết rồi"
+- Better: "Ngô Quyền chỉ chờ một điều: con nước rút"
 
 Reply with only this JSON object: {"caption": "..."}
 
 Video title: %s
 
 Narration:
-`, minText, maxText, MaxChars, tags, in.Title)
+`, minText, maxText, textBudget(in.Episode), tags, in.Title)
 	narr := strings.Join(in.Narration, "\n")
 	if Len(narr) > maxNarration {
 		narr = string([]rune(narr)[:maxNarration]) + "…"
@@ -115,9 +139,19 @@ Narration:
 	b.WriteString(narr)
 	b.WriteString("\n")
 	if previous != "" {
-		fmt.Fprintf(&b, "\nYour previous caption had %d characters, more than %d. Write a much shorter one:\n%s\n", Len(previous), MaxChars, previous)
+		fmt.Fprintf(&b, "\nYour previous text had %d characters, more than %d. Write a much shorter one:\n%s\n", Len(previous), textBudget(in.Episode), previous)
 	}
 	return b.String()
+}
+
+// textBudget is how long Claude's text may be once the prefix and hashtags are added.
+func textBudget(episode int) int {
+	return MaxChars - Len(Prefix(episode)) - Len(strings.Join(Hashtags, " ")) - 1
+}
+
+// Compose builds the caption from Claude's text: episode prefix, text, hashtags.
+func Compose(episode int, text string) string {
+	return WithEpisode(WithHashtags(text), episode)
 }
 
 // Writer calls Claude for captions.
@@ -140,11 +174,11 @@ func (w *Writer) Write(ctx context.Context, in Input) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		c := WithHashtags(text)
+		c := Compose(in.Episode, text)
 		if len(Problems(c)) == 0 {
 			return c, nil
 		}
-		previous = c
+		previous = Normalize(text)
 	}
 	return "", fmt.Errorf("Claude chưa viết được caption trong %d ký tự sau %d lần thử", MaxChars, tries)
 }

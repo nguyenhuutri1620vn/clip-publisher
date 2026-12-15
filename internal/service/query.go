@@ -56,6 +56,7 @@ func (s *Service) Detail(videoID int64) (VideoDetail, error) {
 		Changes: []scriptmodel.SlideChange{}, Renders: []RenderDTO{}, Chat: []workspace.ChatMessage{}, LogTail: []string{}}
 	dir := s.videoDir(v)
 	d.Caption, d.CaptionMax, d.CaptionTags = caption.Read(dir), caption.MaxChars, caption.Hashtags
+	d.Episode, _ = s.d.Store.Episode(videoID)
 
 	vers, _ := s.d.Store.ListVersions(videoID)
 	for _, ver := range vers {

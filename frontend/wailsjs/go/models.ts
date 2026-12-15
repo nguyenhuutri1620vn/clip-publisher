@@ -514,6 +514,7 @@ export namespace service {
 	    progress?: ProgressDTO;
 	    musicOnly: boolean;
 	    caption: string;
+	    episode: number;
 	    captionMax: number;
 	    captionTags: string[];
 	
@@ -539,6 +540,7 @@ export namespace service {
 	        this.progress = this.convertValues(source["progress"], ProgressDTO);
 	        this.musicOnly = source["musicOnly"];
 	        this.caption = source["caption"];
+	        this.episode = source["episode"];
 	        this.captionMax = source["captionMax"];
 	        this.captionTags = source["captionTags"];
 	    }
