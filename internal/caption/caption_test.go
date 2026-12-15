@@ -62,7 +62,7 @@ func TestProblems(t *testing.T) {
 
 func TestPromptGivesTheBudgetAndNarration(t *testing.T) {
 	p := Prompt(Input{Title: "Nguyễn Thị Duệ", Narration: []string{"Câu một.", "Câu hai."}}, "")
-	for _, want := range []string{"at most 100 characters", "#lichsuvietnam #matsu", "at most 78 characters", "Nguyễn Thị Duệ", "Câu một.\nCâu hai."} {
+	for _, want := range []string{"hard limit: 100 characters", "#lichsuvietnam #matsu", "aim for 20 to 45 characters", "Nguyễn Thị Duệ", "Câu một.\nCâu hai."} {
 		if !strings.Contains(p, want) {
 			t.Errorf("prompt lacks %q", want)
 		}
@@ -86,7 +86,7 @@ func TestWriteAddsHashtagsAndRetriesWhenTooLong(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 	second, _ := os.ReadFile(filepath.Join(dir, "in.2"))
-	if !strings.Contains(string(second), "Write a shorter one") {
+	if !strings.Contains(string(second), "Write a much shorter one") {
 		t.Fatal("retry prompt lacks the previous caption")
 	}
 }
