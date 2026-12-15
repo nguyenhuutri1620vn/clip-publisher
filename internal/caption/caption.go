@@ -79,28 +79,29 @@ func Prompt(in Input, previous string) string {
 	tags := strings.Join(Hashtags, " ")
 	fmt.Fprintf(&b, `You write the post caption for a Vietnamese history short video (TikTok, YouTube Shorts, Facebook Reels).
 
-Sound like a real young Vietnamese person posting a clip they find cool, talking to friends: casual,
-warm, a little playful or surprised. Not a history book, not a news headline, not an ad.
+Write like a thoughtful Vietnamese storyteller who respects history: serious and natural, the way a
+person speaks, never a textbook line, a news headline or an ad. The caption must make people curious
+enough to watch to the end: hint at the mystery, the paradox or the stakes, and hold back the answer.
 
 Rules:
 - Vietnamese, one line. Keep the text short: aim for %d to %d characters before the hashtags
-  (hard limit: %d characters in total, counting every letter, space, emoji and hashtag).
+  (hard limit: %d characters in total, counting every letter, space and hashtag).
 - End with exactly these hashtags: %s. No other hashtags.
-- Pick ONE thing from the video that is surprising, funny or touching and react to it the way a
-  person would, in plain everyday words. Vary how you start: a short reaction, a quick question, a
-  playful remark, or the fact itself said casually. Do not lean on one filler word ("ủa", "trời ơi",
-  "thật luôn"): at most one per caption, and often none.
-  Talking to the reader ("mấy bạn", "bạn") is fine.
-- Do not open with a year or a date, do not stack facts, no formal or Sino-Vietnamese heavy words,
-  no stiff template questions like "Bạn có tin không?" or "Bạn có biết?".
-- Only facts the narration states; nothing made up.
-- At most one emoji, only if it fits. No quotation marks around the caption.
+- Pick ONE striking thing from the video (a paradox, a hidden reason, an unexpected outcome) and
+  raise the question it leaves open, or state it so the reader wants the rest. Vary the form: a
+  question, an unfinished thought, a quiet contrast.
+- Serious tone: no jokes, no slang or teasing ("ủa", "ghê", "luôn á", "trời ơi"), no laughing emoji.
+  No emoji at all is best.
+- Do not open with a year or a date, do not stack facts, no heavy formal words, no template
+  questions like "Bạn có tin không?" or "Bạn có biết?".
+- Only facts the narration states; nothing made up. No quotation marks around the caption.
 
 Tone, from other videos (do not copy them):
 - Too stiff: "Năm 1428, Lê Lợi trả gươm thần cho Rùa Vàng tại hồ Tả Vọng. Bạn có biết?"
-- Better: "Mượn gươm xong còn đi trả, vua mình uy tín ghê 🐢"
+- Too playful: "Mượn gươm xong còn đi trả, vua mình uy tín ghê 🐢"
+- Better: "Thanh gươm giúp đánh thắng giặc, vì sao lại phải trả về hồ?"
 - Too stiff: "Trận Bạch Đằng 938: chiến thuật cọc gỗ đánh bại quân Nam Hán."
-- Better: "Cắm cọc chờ nước rút, ông Ngô Quyền tính hết rồi"
+- Better: "Ngô Quyền chỉ chờ một điều: con nước rút"
 
 Reply with only this JSON object: {"caption": "..."}
 
