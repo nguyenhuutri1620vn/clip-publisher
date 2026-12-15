@@ -10,6 +10,22 @@ export function Chat(arg1, arg2) {
   return window['go']['main']['App']['Chat'](arg1, arg2);
 }
 
+export function ChooseOwnImage(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['ChooseOwnImage'](arg1, arg2, arg3, arg4);
+}
+
+export function Cleanup(arg1) {
+  return window['go']['main']['App']['Cleanup'](arg1);
+}
+
+export function CleanupPreview(arg1) {
+  return window['go']['main']['App']['CleanupPreview'](arg1);
+}
+
+export function ClearVoice(arg1, arg2) {
+  return window['go']['main']['App']['ClearVoice'](arg1, arg2);
+}
+
 export function CreateVideo(arg1, arg2, arg3) {
   return window['go']['main']['App']['CreateVideo'](arg1, arg2, arg3);
 }
@@ -18,12 +34,32 @@ export function Delete(arg1) {
   return window['go']['main']['App']['Delete'](arg1);
 }
 
+export function EditShotRaw(arg1, arg2, arg3) {
+  return window['go']['main']['App']['EditShotRaw'](arg1, arg2, arg3);
+}
+
+export function EditSlideEffects(arg1, arg2, arg3) {
+  return window['go']['main']['App']['EditSlideEffects'](arg1, arg2, arg3);
+}
+
 export function EditSlideRaw(arg1, arg2, arg3) {
   return window['go']['main']['App']['EditSlideRaw'](arg1, arg2, arg3);
 }
 
 export function EditSlideText(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['EditSlideText'](arg1, arg2, arg3, arg4, arg5);
+}
+
+export function EffectOptions(arg1) {
+  return window['go']['main']['App']['EffectOptions'](arg1);
+}
+
+export function FindPhotos(arg1, arg2) {
+  return window['go']['main']['App']['FindPhotos'](arg1, arg2);
+}
+
+export function FixSlide(arg1, arg2, arg3) {
+  return window['go']['main']['App']['FixSlide'](arg1, arg2, arg3);
 }
 
 export function GetSettings() {
@@ -58,8 +94,20 @@ export function OpenFolder(arg1) {
   return window['go']['main']['App']['OpenFolder'](arg1);
 }
 
+export function PickPhoto(arg1, arg2, arg3) {
+  return window['go']['main']['App']['PickPhoto'](arg1, arg2, arg3);
+}
+
 export function Preview(arg1) {
   return window['go']['main']['App']['Preview'](arg1);
+}
+
+export function RedrawArtwork(arg1, arg2, arg3) {
+  return window['go']['main']['App']['RedrawArtwork'](arg1, arg2, arg3);
+}
+
+export function RemovePhoto(arg1, arg2) {
+  return window['go']['main']['App']['RemovePhoto'](arg1, arg2);
 }
 
 export function Render(arg1) {
@@ -78,10 +126,26 @@ export function RunDoctor() {
   return window['go']['main']['App']['RunDoctor']();
 }
 
+export function SaveCaption(arg1, arg2) {
+  return window['go']['main']['App']['SaveCaption'](arg1, arg2);
+}
+
 export function SaveSettings(arg1) {
   return window['go']['main']['App']['SaveSettings'](arg1);
 }
 
+export function SetEpisode(arg1, arg2) {
+  return window['go']['main']['App']['SetEpisode'](arg1, arg2);
+}
+
+export function SetMusic(arg1, arg2) {
+  return window['go']['main']['App']['SetMusic'](arg1, arg2);
+}
+
 export function StartupError() {
   return window['go']['main']['App']['StartupError']();
+}
+
+export function WriteCaption(arg1) {
+  return window['go']['main']['App']['WriteCaption'](arg1);
 }

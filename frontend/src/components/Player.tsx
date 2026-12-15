@@ -6,11 +6,12 @@ type Props = {
   slides: SlideDTO[];
   currentVersion: number;
   poster: string;
+  cleaned?: boolean;
   onSlide: (id: string | null) => void;
   seekRef: MutableRefObject<(sec: number) => void>;
 };
 
-export default function Player({renders, slides, currentVersion, poster, onSlide, seekRef}: Props) {
+export default function Player({renders, slides, currentVersion, poster, cleaned, onSlide, seekRef}: Props) {
   const [renderId, setRenderId] = useState<number | null>(renders[0]?.id ?? null);
   const [loop, setLoop] = useState(false);
   const [rate, setRate] = useState(1);
@@ -42,7 +43,9 @@ export default function Player({renders, slides, currentVersion, poster, onSlide
   if (!current) {
     return (
       <div className="frame">
-        <div className="placeholder">Chưa có video. Duyệt script rồi bấm Render.</div>
+        <div className="placeholder">
+          {cleaned ? 'Đã dọn dung lượng · bấm Render để tạo lại video.' : 'Chưa có video. Duyệt script rồi bấm Render.'}
+        </div>
       </div>
     );
   }
@@ -66,6 +69,12 @@ export default function Player({renders, slides, currentVersion, poster, onSlide
           <span className="small dim">Bản này dựng từ script v{current.version}; script hiện tại là v{currentVersion}.</span>
         )}
       </div>
+      {(current.checks ?? []).length > 0 && (
+        <div className="banner warn">
+          Kiểm tra trước khi đăng:
+          <ul className="checks">{current.checks.map((c, i) => <li key={i}>{c}</li>)}</ul>
+        </div>
+      )}
     </>
   );
 }

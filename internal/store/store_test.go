@@ -202,3 +202,67 @@ func TestSettingsAndReopen(t *testing.T) {
 		t.Fatal("data lost on reopen")
 	}
 }
+
+func TestSetCleanedKeepsUpdatedAt(t *testing.T) {
+	s, _ := openTemp(t)
+	v := newVideo(t, s, "a")
+	before, _ := s.GetVideo(v.ID)
+	if !before.CleanedAt.IsZero() {
+		t.Fatalf("new video cleaned: %v", before.CleanedAt)
+	}
+	at := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
+	if err := s.SetCleaned(v.ID, at); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := s.GetVideo(v.ID)
+	if !got.CleanedAt.Equal(at) || !got.UpdatedAt.Equal(before.UpdatedAt) {
+		t.Fatalf("cleaned %v updated %v (was %v)", got.CleanedAt, got.UpdatedAt, before.UpdatedAt)
+	}
+	if err := s.UpdateVideo(got); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = s.GetVideo(v.ID); !got.CleanedAt.Equal(at) {
+		t.Fatalf("UpdateVideo lost cleaned_at: %v", got.CleanedAt)
+	}
+	if err := s.SetCleaned(v.ID, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = s.GetVideo(v.ID); !got.CleanedAt.IsZero() {
+		t.Fatalf("not cleared: %v", got.CleanedAt)
+	}
+}
+
+func TestRenderChecks(t *testing.T) {
+	s, _ := openTemp(t)
+	v := Video{Slug: "c", Title: "C", Origin: "app", Status: StatusReady, Editable: true}
+	if err := s.CreateVideo(&v); err != nil {
+		t.Fatal(err)
+	}
+	r := Render{VideoID: v.ID, Version: 1, Kind: "render", State: "DONE"}
+	if err := s.AddRender(&r); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.GetRender(r.ID); got.Checks != nil {
+		t.Fatalf("new render has checks %q", got.Checks)
+	}
+	if err := s.SetRenderChecks(r.ID, []string{"Video không có tiếng", "Tỉ lệ 1:1"}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := s.GetRender(r.ID)
+	if len(got.Checks) != 2 || got.Checks[1] != "Tỉ lệ 1:1" {
+		t.Fatalf("%q", got.Checks)
+	}
+}
+
+func TestRenderMusic(t *testing.T) {
+	s, _ := openTemp(t)
+	v := newVideo(t, s, "m")
+	r := Render{VideoID: v.ID, Version: 1, Kind: "render", State: "DONE", Music: "sao_meo.mp3", MusicVolume: 0.3}
+	if err := s.AddRender(&r); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := s.GetRender(r.ID)
+	if got.Music != "sao_meo.mp3" || got.MusicVolume != 0.3 {
+		t.Fatalf("%+v", got)
+	}
+}

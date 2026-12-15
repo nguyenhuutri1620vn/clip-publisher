@@ -2,33 +2,41 @@ package store
 
 import (
 	"database/sql"
+	"strings"
 	"time"
 )
 
 // Render is one run of the pipeline (full render or frame preview).
 type Render struct {
-	ID         int64
-	VideoID    int64
-	Version    int
-	Kind       string // "render" | "preview"
-	MP4Path    string
-	ReportPath string
-	LogPath    string
-	State      string // "RUNNING" | "DONE" | "FAILED" | "CANCELED"
-	Error      string
-	Seconds    float64
-	StartedAt  time.Time
-	FinishedAt *time.Time
+	ID          int64
+	VideoID     int64
+	Version     int
+	Kind        string // "render" | "preview"
+	MP4Path     string
+	ReportPath  string
+	LogPath     string
+	State       string // "RUNNING" | "DONE" | "FAILED" | "CANCELED"
+	Error       string
+	Seconds     float64
+	StartedAt   time.Time
+	FinishedAt  *time.Time
+	Checks      []string // ffprobe warnings for a finished render (Vietnamese); empty = fine or not checked
+	Music       string   // music file name the render used ("" = none)
+	MusicVolume float64  // music volume it used; 0 = not recorded (renders before store v5)
 }
 
-const renderCols = `id, video_id, version, kind, mp4_path, report_path, log_path, state, error, seconds, started_at, finished_at`
+const renderCols = `id, video_id, version, kind, mp4_path, report_path, log_path, state, error, seconds, started_at, finished_at, checks, music, music_volume`
 
 func scanRender(r scanner) (Render, error) {
 	var x Render
 	var started string
 	var finished sql.NullString
+	var checks string
 	err := r.Scan(&x.ID, &x.VideoID, &x.Version, &x.Kind, &x.MP4Path, &x.ReportPath, &x.LogPath, &x.State,
-		&x.Error, &x.Seconds, &started, &finished)
+		&x.Error, &x.Seconds, &started, &finished, &checks, &x.Music, &x.MusicVolume)
+	if checks != "" {
+		x.Checks = strings.Split(checks, "\n")
+	}
 	x.StartedAt = parseTime(started)
 	if finished.Valid {
 		t := parseTime(finished.String)
@@ -47,9 +55,9 @@ func (s *Store) AddRender(r *Render) error {
 		finished = fmtTime(*r.FinishedAt)
 	}
 	res, err := s.db.Exec(`INSERT INTO renders (video_id, version, kind, mp4_path, report_path, log_path, state,
-		error, seconds, started_at, finished_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+		error, seconds, started_at, finished_at, music, music_volume) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		r.VideoID, r.Version, r.Kind, r.MP4Path, r.ReportPath, r.LogPath, r.State, r.Error, r.Seconds,
-		fmtTime(r.StartedAt), finished)
+		fmtTime(r.StartedAt), finished, r.Music, r.MusicVolume)
 	if err != nil {
 		return err
 	}
@@ -61,6 +69,12 @@ func (s *Store) AddRender(r *Render) error {
 func (s *Store) FinishRender(id int64, state, errMsg string, seconds float64) error {
 	_, err := s.db.Exec(`UPDATE renders SET state=?, error=?, seconds=?, finished_at=? WHERE id=?`,
 		state, errMsg, seconds, fmtTime(now()), id)
+	return err
+}
+
+// SetRenderChecks stores the ffprobe warnings of a render (none = fine).
+func (s *Store) SetRenderChecks(id int64, checks []string) error {
+	_, err := s.db.Exec(`UPDATE renders SET checks=? WHERE id=?`, strings.Join(checks, "\n"), id)
 	return err
 }
 

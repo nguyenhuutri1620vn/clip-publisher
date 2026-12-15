@@ -26,6 +26,7 @@ export default function ChatPanel({d, busy, act}: Props) {
         <div className="chat">
           {d.chat.map((m, i) => <div key={i} className={`msg ${m.role}`}>{m.text}</div>)}
           {d.video.status === 'GENERATING_SCRIPT' && <div className="msg assistant dim">Claude đang sửa script…</div>}
+          {d.video.status === 'DRAWING_ARTWORK' && <div className="msg assistant dim">Claude đang vẽ hình mới…</div>}
           <div ref={end}/>
         </div>
       </div>

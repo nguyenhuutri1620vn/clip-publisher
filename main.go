@@ -2,8 +2,17 @@ package main
 
 import (
 	"embed"
+	"io"
+	"log/slog"
+	"os"
+	"os/exec"
+	"path/filepath"
+
+	"clip-publisher/internal/applog"
+	"clip-publisher/internal/config"
 
 	"github.com/wailsapp/wails/v2"
+	"github.com/wailsapp/wails/v2/pkg/logger"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/mac"
@@ -13,7 +22,9 @@ import (
 var assets embed.FS
 
 func main() {
-	app := NewApp()
+	log, closer := openLog()
+	defer closer.Close()
+	app := NewApp(log)
 	err := wails.Run(&options.App{
 		Title:     "Clip Publisher",
 		Width:     1320,
@@ -45,9 +56,27 @@ func main() {
 		SingleInstanceLock: &options.SingleInstanceLock{
 			UniqueId: "clip-publisher-6fe7430",
 		},
-		Bind: []interface{}{app},
+		Bind:               []interface{}{app},
+		Logger:             applog.Wails{L: log},
+		LogLevel:           logger.INFO,
+		LogLevelProduction: logger.WARNING,
 	})
 	if err != nil {
+		log.Error("wails", "error", err)
 		println("Error:", err.Error())
 	}
+}
+
+// openLog opens <workspace>/logs/app.log (the workspace is fixed in this version); without it the
+// app still runs, logging nowhere.
+func openLog() (*slog.Logger, io.Closer) {
+	home, _ := os.UserHomeDir()
+	ws := config.Defaults(home, exec.LookPath).Workspace
+	log, closer, err := applog.New(filepath.Join(ws, "logs"))
+	if err != nil {
+		println("log:", err.Error())
+		return applog.Discard(), io.NopCloser(nil)
+	}
+	slog.SetDefault(log)
+	return log, closer
 }

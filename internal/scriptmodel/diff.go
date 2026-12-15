@@ -13,7 +13,7 @@ type SlideChange struct {
 	Fields []string `json:"fields,omitempty"`
 }
 
-var namedFields = []string{"title", "subtitle", "narration", "scene"}
+var namedFields = []string{"title", "subtitle", "narration", "scene", "shot", "moves"}
 
 func fieldsOf(raw json.RawMessage) map[string]any {
 	m := map[string]any{}
