@@ -28,6 +28,9 @@ var Hashtags = []string{"#lichsuvietnam", "#matsu"}
 // FileName is the caption file in a video's folder.
 const FileName = "caption.txt"
 
+// minText and maxText are the length the caption text (without hashtags) aims for.
+const minText, maxText = 20, 45
+
 // maxNarration caps how much narration goes into the prompt.
 const maxNarration = 3000
 
@@ -76,18 +79,35 @@ func Prompt(in Input, previous string) string {
 	tags := strings.Join(Hashtags, " ")
 	fmt.Fprintf(&b, `You write the post caption for a Vietnamese history short video (TikTok, YouTube Shorts, Facebook Reels).
 
+Sound like a real young Vietnamese person posting a clip they find cool, talking to friends: casual,
+warm, a little playful or surprised. Not a history book, not a news headline, not an ad.
+
 Rules:
-- Vietnamese, one line, at most %d characters in total, counting every letter, space, emoji and hashtag.
-- It must end with exactly these hashtags: %s (they take %d characters with the space before them, so the text before them has at most %d characters).
-- A hook that makes people want to watch: a question or a surprising fact taken from the video. No made-up facts, no claims the narration does not make.
-- At most one emoji. No quotation marks around the caption. No other hashtags.
+- Vietnamese, one line. Keep the text short: aim for %d to %d characters before the hashtags
+  (hard limit: %d characters in total, counting every letter, space, emoji and hashtag).
+- End with exactly these hashtags: %s. No other hashtags.
+- Pick ONE thing from the video that is surprising, funny or touching and react to it the way a
+  person would, in plain everyday words. Vary how you start: a short reaction, a quick question, a
+  playful remark, or the fact itself said casually. Do not lean on one filler word ("ủa", "trời ơi",
+  "thật luôn"): at most one per caption, and often none.
+  Talking to the reader ("mấy bạn", "bạn") is fine.
+- Do not open with a year or a date, do not stack facts, no formal or Sino-Vietnamese heavy words,
+  no stiff template questions like "Bạn có tin không?" or "Bạn có biết?".
+- Only facts the narration states; nothing made up.
+- At most one emoji, only if it fits. No quotation marks around the caption.
+
+Tone, from other videos (do not copy them):
+- Too stiff: "Năm 1428, Lê Lợi trả gươm thần cho Rùa Vàng tại hồ Tả Vọng. Bạn có biết?"
+- Better: "Mượn gươm xong còn đi trả, vua mình uy tín ghê 🐢"
+- Too stiff: "Trận Bạch Đằng 938: chiến thuật cọc gỗ đánh bại quân Nam Hán."
+- Better: "Cắm cọc chờ nước rút, ông Ngô Quyền tính hết rồi"
 
 Reply with only this JSON object: {"caption": "..."}
 
 Video title: %s
 
 Narration:
-`, MaxChars, tags, Len(tags)+1, MaxChars-Len(tags)-1, in.Title)
+`, minText, maxText, MaxChars, tags, in.Title)
 	narr := strings.Join(in.Narration, "\n")
 	if Len(narr) > maxNarration {
 		narr = string([]rune(narr)[:maxNarration]) + "…"
@@ -95,7 +115,7 @@ Narration:
 	b.WriteString(narr)
 	b.WriteString("\n")
 	if previous != "" {
-		fmt.Fprintf(&b, "\nYour previous caption had %d characters, more than %d. Write a shorter one:\n%s\n", Len(previous), MaxChars, previous)
+		fmt.Fprintf(&b, "\nYour previous caption had %d characters, more than %d. Write a much shorter one:\n%s\n", Len(previous), MaxChars, previous)
 	}
 	return b.String()
 }
