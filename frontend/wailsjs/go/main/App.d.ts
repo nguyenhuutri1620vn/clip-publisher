@@ -20,6 +20,8 @@ export function ClearVoice(arg1:number,arg2:string):Promise<void>;
 
 export function CreateVideo(arg1:string,arg2:string,arg3:string):Promise<number>;
 
+export function CreateVideos(arg1:Array<string>,arg2:string,arg3:string,arg4:boolean):Promise<Array<number>>;
+
 export function Delete(arg1:number):Promise<void>;
 
 export function EditShotRaw(arg1:number,arg2:string,arg3:string):Promise<void>;
@@ -53,6 +55,8 @@ export function ListVoices():Promise<Array<string>>;
 export function OpenFolder(arg1:number):Promise<void>;
 
 export function PickPhoto(arg1:number,arg2:string,arg3:photos.Candidate):Promise<void>;
+
+export function PickScriptFolder():Promise<service.FolderScan>;
 
 export function Preview(arg1:number):Promise<void>;
 

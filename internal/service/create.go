@@ -43,6 +43,10 @@ func titleHint(input string) string {
 
 // CreateFromText starts a new video from free-form text (PRD F3.1).
 func (s *Service) CreateFromText(input, voice, music string) (int64, error) {
+	return s.createFromText(input, voice, music, false)
+}
+
+func (s *Service) createFromText(input, voice, music string, autoRender bool) (int64, error) {
 	if strings.TrimSpace(input) == "" {
 		return 0, errors.New("Hãy dán kịch bản trước")
 	}
@@ -61,6 +65,11 @@ func (s *Service) CreateFromText(input, voice, music string) (int64, error) {
 		VoiceProfile: voice, Music: music, Editable: true}
 	if err := s.d.Store.CreateVideo(&v); err != nil {
 		return 0, err
+	}
+	if autoRender {
+		if err := s.d.Store.SetAutoRender(v.ID, true); err != nil {
+			return 0, err
+		}
 	}
 	s.runClaude(v.ID, "script", scriptgen.Request{Input: input}, store.StatusFailed)
 	s.changed(v.ID)
@@ -128,6 +137,9 @@ func (s *Service) runClaude(videoID int64, kind string, req scriptgen.Request, o
 			_ = s.d.Store.SetJobState(job.ID, "DONE", "")
 		}
 		s.changed(videoID)
+		if err == nil && ctx.Err() == nil && kind == "script" {
+			s.autoRenderAfterScript(videoID)
+		}
 		return err
 	})
 }

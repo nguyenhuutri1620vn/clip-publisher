@@ -200,6 +200,23 @@ func (a *App) CreateVideo(input, voice, music string) (int64, error) {
 	return a.svc.CreateFromText(input, voice, music)
 }
 
+// PickScriptFolder asks for a folder of .md/.txt scripts and lists them (empty Dir = cancelled).
+func (a *App) PickScriptFolder() (service.FolderScan, error) {
+	dir, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: "Chọn thư mục kịch bản (.md, .txt)"})
+	if err != nil || dir == "" {
+		return service.FolderScan{Files: []service.ScriptFile{}}, err
+	}
+	return service.ScanScriptFolder(dir)
+}
+
+// CreateVideos makes one video per script file (FR-1.3).
+func (a *App) CreateVideos(paths []string, voice, music string, autoRender bool) ([]int64, error) {
+	if err := a.ready(); err != nil {
+		return nil, err
+	}
+	return a.svc.CreateFromFiles(paths, voice, music, autoRender)
+}
+
 func (a *App) Chat(id int64, message string) error {
 	return a.call(func() error { return a.svc.Chat(id, message) })
 }
