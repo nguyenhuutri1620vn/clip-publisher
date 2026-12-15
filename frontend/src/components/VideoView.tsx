@@ -7,6 +7,7 @@ import ScriptReview from './ScriptReview';
 import ChatPanel from './ChatPanel';
 import VersionBar from './VersionBar';
 import CaptionBox from './CaptionBox';
+import PostingPanel from './PostingPanel';
 
 type Tab = 'script' | 'chat' | 'versions';
 
@@ -124,6 +125,7 @@ export default function VideoView({id, onGone, onDelete, chatRequest = 0}: {
                     onSlide={setCurrentSlide} seekRef={seekRef}/>
           )}
           {v.editable && d.currentVersion > 0 && v.status !== 'RENDERING' && !writing && <CaptionBox d={d}/>}
+          {v.status === 'READY' && doneRenders.length > 0 && <PostingPanel d={d}/>}
           {v.status === 'FAILED' && log.length > 0 && (
             <details>
               <summary className="dim small">Log lần chạy cuối</summary>
