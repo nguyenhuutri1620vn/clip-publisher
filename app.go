@@ -262,6 +262,11 @@ func (a *App) SaveCaption(id int64, text string) error {
 	return a.call(func() error { return a.svc.SaveCaption(id, text) })
 }
 
+// SetEpisode changes the video's episode number (and its caption's "Ep N | ").
+func (a *App) SetEpisode(id int64, n int) error {
+	return a.call(func() error { return a.svc.SetEpisode(id, n) })
+}
+
 func (a *App) SetMusic(id int64, music string) error {
 	return a.call(func() error { return a.svc.SetMusic(id, music) })
 }

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -34,10 +35,31 @@ const minText, maxText = 20, 45
 // maxNarration caps how much narration goes into the prompt.
 const maxNarration = 3000
 
+// FirstEpisode is the episode number of the first video numbered by the app (the channel had
+// posted up to Ep 43 before).
+const FirstEpisode = 44
+
 // Input is what the caption is written from.
 type Input struct {
 	Title     string
 	Narration []string // one entry per slide, in order
+	Episode   int      // > 0: the caption starts with "Ep N | "
+}
+
+// Prefix is the start of an episode's caption ("" for 0).
+func Prefix(episode int) string {
+	if episode <= 0 {
+		return ""
+	}
+	return fmt.Sprintf("Ep %d | ", episode)
+}
+
+var epPrefix = regexp.MustCompile(`(?i)^\s*ep\s*\d+\s*\|\s*`)
+
+// WithEpisode puts "Ep N | " at the start of a caption, replacing any episode prefix it has
+// (episode 0 removes it).
+func WithEpisode(caption string, episode int) string {
+	return Prefix(episode) + epPrefix.ReplaceAllString(Normalize(caption), "")
 }
 
 // Len counts characters the way a reader does (runes, not bytes).
@@ -85,8 +107,9 @@ enough to watch to the end: hint at the mystery, the paradox or the stakes, and 
 
 Rules:
 - Vietnamese, one line. Keep the text short: aim for %d to %d characters before the hashtags
-  (hard limit: %d characters in total, counting every letter, space and hashtag).
-- End with exactly these hashtags: %s. No other hashtags.
+  (hard limit: %d characters for your text alone, spaces included).
+- Write only the text: the app adds the episode number before it and the hashtags %s after it.
+  No hashtags, no "Ep" number.
 - Pick ONE striking thing from the video (a paradox, a hidden reason, an unexpected outcome) and
   raise the question it leaves open, or state it so the reader wants the rest. Vary the form: a
   question, an unfinished thought, a quiet contrast.
@@ -108,7 +131,7 @@ Reply with only this JSON object: {"caption": "..."}
 Video title: %s
 
 Narration:
-`, minText, maxText, MaxChars, tags, in.Title)
+`, minText, maxText, textBudget(in.Episode), tags, in.Title)
 	narr := strings.Join(in.Narration, "\n")
 	if Len(narr) > maxNarration {
 		narr = string([]rune(narr)[:maxNarration]) + "…"
@@ -116,9 +139,19 @@ Narration:
 	b.WriteString(narr)
 	b.WriteString("\n")
 	if previous != "" {
-		fmt.Fprintf(&b, "\nYour previous caption had %d characters, more than %d. Write a much shorter one:\n%s\n", Len(previous), MaxChars, previous)
+		fmt.Fprintf(&b, "\nYour previous text had %d characters, more than %d. Write a much shorter one:\n%s\n", Len(previous), textBudget(in.Episode), previous)
 	}
 	return b.String()
+}
+
+// textBudget is how long Claude's text may be once the prefix and hashtags are added.
+func textBudget(episode int) int {
+	return MaxChars - Len(Prefix(episode)) - Len(strings.Join(Hashtags, " ")) - 1
+}
+
+// Compose builds the caption from Claude's text: episode prefix, text, hashtags.
+func Compose(episode int, text string) string {
+	return WithEpisode(WithHashtags(text), episode)
 }
 
 // Writer calls Claude for captions.
@@ -141,11 +174,11 @@ func (w *Writer) Write(ctx context.Context, in Input) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		c := WithHashtags(text)
+		c := Compose(in.Episode, text)
 		if len(Problems(c)) == 0 {
 			return c, nil
 		}
-		previous = c
+		previous = Normalize(text)
 	}
 	return "", fmt.Errorf("Claude chưa viết được caption trong %d ký tự sau %d lần thử", MaxChars, tries)
 }

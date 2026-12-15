@@ -12,8 +12,18 @@ export default function CaptionBox({d}: {d: VideoDetail}) {
   const [writing, setWriting] = useState(false);
   const [err, setErr] = useState('');
   const [copied, setCopied] = useState(false);
+  const [ep, setEp] = useState(d.episode ? String(d.episode) : '');
 
   useEffect(() => { setText(d.caption); }, [id, d.caption]);
+  useEffect(() => { setEp(d.episode ? String(d.episode) : ''); }, [id, d.episode]);
+
+  const saveEp = () => {
+    const n = ep.trim() === '' ? 0 : Number(ep);
+    if (!Number.isInteger(n) || n < 0) { setErr('Số Ep phải là số nguyên dương'); return; }
+    if (n === d.episode) return;
+    setErr('');
+    api.SetEpisode(id, n).catch(e => setErr(errText(e)));
+  };
 
   const n = len(text);
   const over = n > d.captionMax;
@@ -37,6 +47,12 @@ export default function CaptionBox({d}: {d: VideoDetail}) {
     <div className="caption-box">
       <div className="caption-head">
         <strong>Caption</strong>
+        <label className="small dim caption-ep" title="Số tập ở đầu caption; video chưa có số sẽ lấy số kế tiếp khi Claude viết caption">
+          Ep{' '}
+          <input type="number" min={1} value={ep} placeholder="tự cấp" disabled={writing}
+                 onChange={e => setEp(e.target.value)} onBlur={saveEp}
+                 onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}/>
+        </label>
         <span className={'small ' + (over ? 'over' : 'dim')}>{n}/{d.captionMax} ký tự</span>
       </div>
       <textarea value={text} rows={2} disabled={writing} placeholder="Bấm “Claude viết caption” hoặc tự gõ."

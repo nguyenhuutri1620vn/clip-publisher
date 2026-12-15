@@ -143,6 +143,7 @@ type VideoDetail struct {
 	MusicOnly bool `json:"musicOnly"`
 	// Caption is the saved post caption ("" = none yet); CaptionMax and CaptionTags are its rules.
 	Caption     string   `json:"caption"`
+	Episode     int      `json:"episode"` // 0 = none yet (given on the first caption)
 	CaptionMax  int      `json:"captionMax"`
 	CaptionTags []string `json:"captionTags"`
 }

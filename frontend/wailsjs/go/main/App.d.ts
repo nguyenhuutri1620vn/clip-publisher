@@ -72,6 +72,8 @@ export function SaveCaption(arg1:number,arg2:string):Promise<void>;
 
 export function SaveSettings(arg1:config.Settings):Promise<void>;
 
+export function SetEpisode(arg1:number,arg2:number):Promise<void>;
+
 export function SetMusic(arg1:number,arg2:string):Promise<void>;
 
 export function StartupError():Promise<string>;
