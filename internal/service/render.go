@@ -179,6 +179,7 @@ func (s *Service) render(videoID int64) error {
 	if err := s.d.Store.SetStatus(videoID, store.StatusRendering, ""); err != nil {
 		return err
 	}
+	_ = s.d.Store.SetApproved(videoID, false) // a new render needs a new look
 	voiceDir := workspace.VoiceDir(dir)
 	p := &ProgressDTO{VideoID: videoID, Kind: "render", VoiceTotal: pipeline.PendingVoices(voiceDir, sc)}
 	s.setProgress(videoID, p)

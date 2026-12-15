@@ -529,6 +529,7 @@ export namespace service {
 	    queuePos: number;
 	    location: string;
 	    cleaned: boolean;
+	    approved: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new VideoSummary(source);
@@ -548,6 +549,7 @@ export namespace service {
 	        this.queuePos = source["queuePos"];
 	        this.location = source["location"];
 	        this.cleaned = source["cleaned"];
+	        this.approved = source["approved"];
 	    }
 	}
 	export class VideoDetail {

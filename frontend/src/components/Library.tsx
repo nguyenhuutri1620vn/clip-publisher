@@ -1,6 +1,6 @@
 import {useEffect, useMemo, useState} from 'react';
 import {api} from '../api';
-import {fmtDuration, fmtRelative, VideoSummary} from '../api';
+import {fmtDuration, fmtRelative, needsReview, VideoSummary} from '../api';
 import StatusBadge from './StatusBadge';
 
 type Props = {
@@ -12,14 +12,17 @@ type Props = {
   settingsOpen: boolean;
   onImport: () => void;
   onDelete: (id: number) => void;
+  onReview: () => void;
+  reviewOpen: boolean;
 };
 
 // Status groups of the library filter; 'all' shows everything.
 const filters: {key: string; label: string; match: (v: VideoSummary) => boolean}[] = [
   {key: 'all', label: 'Tất cả', match: () => true},
-  {key: 'review', label: 'Chờ duyệt', match: v => v.status === 'SCRIPT_REVIEW' || v.status === 'DRAFT'},
+  {key: 'review', label: 'Chờ duyệt', match: needsReview},
   {key: 'running', label: 'Đang chạy', match: v => ['GENERATING_SCRIPT', 'DRAWING_ARTWORK', 'RENDERING'].includes(v.status) || v.queuePos > 0},
   {key: 'ready', label: 'Sẵn sàng', match: v => v.status === 'READY'},
+  {key: 'approved', label: 'Đã duyệt', match: v => v.approved},
   {key: 'failed', label: 'Lỗi', match: v => v.status === 'FAILED'},
   {key: 'cleaned', label: 'Đã dọn', match: v => v.cleaned},
 ];
@@ -28,7 +31,7 @@ function fold(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
 }
 
-export default function Library({videos, selected, onSelect, onNew, onSettings, settingsOpen, onImport, onDelete}: Props) {
+export default function Library({videos, selected, onSelect, onNew, onSettings, settingsOpen, onImport, onDelete, onReview, reviewOpen}: Props) {
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('all');
   const [menu, setMenu] = useState<{id: number; x: number; y: number} | null>(null);
@@ -72,6 +75,7 @@ export default function Library({videos, selected, onSelect, onNew, onSettings, 
                 <span>{fmtRelative(v.updatedAt)}</span>
                 {!v.editable && <span className="tag">Chỉ xem</span>}
                 {v.cleaned && <span className="tag" title="Đã dọn dung lượng · bấm Render để tạo lại">Đã dọn</span>}
+                {v.approved && <span className="tag ok">Đã duyệt</span>}
               </div>
             </div>
           </div>
@@ -95,6 +99,8 @@ export default function Library({videos, selected, onSelect, onNew, onSettings, 
       <div className="sidebar-foot">
         <button onClick={onImport} title="Đồng bộ với make-video-free/final">Quét final</button>
         <button onClick={onSettings} className={settingsOpen ? 'primary' : ''}>Cài đặt</button>
+        <button onClick={onReview} className={reviewOpen ? 'primary' : ''} disabled={count('review') === 0 && !reviewOpen}
+                title="Duyệt liên tiếp các video đang chờ, bằng phím tắt">Duyệt ({count('review')})</button>
       </div>
     </aside>
   );

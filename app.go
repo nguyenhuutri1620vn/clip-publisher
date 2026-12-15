@@ -217,6 +217,11 @@ func (a *App) CreateVideos(paths []string, voice, music string, autoRender bool)
 	return a.svc.CreateFromFiles(paths, voice, music, autoRender)
 }
 
+// SetApproved approves a finished video (on) or takes the approval back.
+func (a *App) SetApproved(id int64, on bool) error {
+	return a.call(func() error { return a.svc.SetApproved(id, on) })
+}
+
 func (a *App) Chat(id int64, message string) error {
 	return a.call(func() error { return a.svc.Chat(id, message) })
 }

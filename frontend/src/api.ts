@@ -77,3 +77,9 @@ export const statusLabel: Record<string, string> = {
   READY: 'Sẵn sàng',
   FAILED: 'Lỗi',
 };
+
+// needsReview: a video waiting for the owner's look (FR-4.5): a script to approve before render,
+// or a finished video not approved yet.
+export function needsReview(v: VideoSummary): boolean {
+  return v.editable && (v.status === 'SCRIPT_REVIEW' || (v.status === 'READY' && !v.approved));
+}

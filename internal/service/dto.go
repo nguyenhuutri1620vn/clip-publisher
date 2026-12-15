@@ -52,6 +52,7 @@ type VideoSummary struct {
 	QueuePos     int     `json:"queuePos"` // -1 = not queued, 0 = running, n = waiting
 	Location     string  `json:"location"` // folder that "Xoá" moves to the Trash ("" = nothing on disk)
 	Cleaned      bool    `json:"cleaned"`  // heavy files cleaned up; render again to get the video back
+	Approved     bool    `json:"approved"` // the owner approved the finished video (FR-4.5)
 }
 
 // SlideDTO is one slide card.

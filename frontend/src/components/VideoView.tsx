@@ -10,7 +10,9 @@ import CaptionBox from './CaptionBox';
 
 type Tab = 'script' | 'chat' | 'versions';
 
-export default function VideoView({id, onGone, onDelete}: {id: number; onGone: () => void; onDelete: () => void}) {
+export default function VideoView({id, onGone, onDelete, chatRequest = 0}: {
+  id: number; onGone: () => void; onDelete: () => void; chatRequest?: number;
+}) {
   const [d, setD] = useState<VideoDetail | null>(null);
   const [progress, setProgress] = useState<ProgressDTO | null>(null);
   const [log, setLog] = useState<string[]>([]);
@@ -28,6 +30,13 @@ export default function VideoView({id, onGone, onDelete}: {id: number; onGone: (
       if (v.logTail?.length) setLog(v.logTail);
     }).catch(e => setErr(errText(e)));
   }, [id]);
+
+  // The review queue asks for the chat (key R): open it and put the cursor in the message box.
+  useEffect(() => {
+    if (chatRequest === 0) return;
+    setTab('chat');
+    window.setTimeout(() => document.querySelector<HTMLTextAreaElement>('.chat-input textarea')?.focus(), 50);
+  }, [chatRequest]);
 
   useEffect(() => {
     api.ListMusic().then(m => setTracks(m ?? [])).catch(() => setTracks([]));
@@ -75,10 +84,17 @@ export default function VideoView({id, onGone, onDelete}: {id: number; onGone: (
             )}
             {!v.editable && <span className="tag">Chỉ xem</span>}
             {v.cleaned && <span className="tag">Đã dọn</span>}
+            {v.approved && <span className="tag ok">Đã duyệt</span>}
           </div>
         </div>
         <div className="actions">
           {busy && <button onClick={() => act(api.Cancel(id))}>Huỷ</button>}
+          {v.editable && v.status === 'READY' && (
+            <button onClick={() => act(api.SetApproved(id, !v.approved))}
+                    title={v.approved ? 'Bỏ đánh dấu đã duyệt' : 'Đánh dấu video này đã xem và ưng'}>
+              {v.approved ? 'Bỏ duyệt' : 'Duyệt video'}
+            </button>
+          )}
           <button className="danger" onClick={onDelete} disabled={busy} title="Chuyển vào Thùng rác (⌘⌫)">Xoá</button>
           <div className="menu">
             <button onClick={() => setMenu(m => !m)} aria-expanded={menu}>Thêm</button>
