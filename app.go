@@ -246,6 +246,22 @@ func (a *App) RemovePhoto(id int64, slideID string) error {
 	return a.call(func() error { return a.svc.RemovePhoto(id, slideID) })
 }
 
+// WriteCaption asks Claude for the video's post caption and saves it.
+func (a *App) WriteCaption(id int64) (string, error) {
+	var out string
+	err := a.call(func() error {
+		var err error
+		out, err = a.svc.WriteCaption(a.ctx, id)
+		return err
+	})
+	return out, err
+}
+
+// SaveCaption stores the caption the owner edited.
+func (a *App) SaveCaption(id int64, text string) error {
+	return a.call(func() error { return a.svc.SaveCaption(id, text) })
+}
+
 func (a *App) SetMusic(id int64, music string) error {
 	return a.call(func() error { return a.svc.SetMusic(id, music) })
 }

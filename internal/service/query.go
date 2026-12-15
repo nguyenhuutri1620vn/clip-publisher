@@ -1,6 +1,7 @@
 package service
 
 import (
+	"clip-publisher/internal/caption"
 	"context"
 	"fmt"
 	"os"
@@ -54,6 +55,7 @@ func (s *Service) Detail(videoID int64) (VideoDetail, error) {
 		Versions: []VersionDTO{}, Slides: []SlideDTO{}, Shots: []ShotDTO{}, Sources: []SourceDTO{}, Warnings: []scriptmodel.Warning{},
 		Changes: []scriptmodel.SlideChange{}, Renders: []RenderDTO{}, Chat: []workspace.ChatMessage{}, LogTail: []string{}}
 	dir := s.videoDir(v)
+	d.Caption, d.CaptionMax, d.CaptionTags = caption.Read(dir), caption.MaxChars, caption.Hashtags
 
 	vers, _ := s.d.Store.ListVersions(videoID)
 	for _, ver := range vers {

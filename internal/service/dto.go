@@ -141,4 +141,8 @@ type VideoDetail struct {
 	// MusicOnly: since the last render only the music (or its volume) changed, so Render mixes
 	// the audio again in seconds instead of rendering.
 	MusicOnly bool `json:"musicOnly"`
+	// Caption is the saved post caption ("" = none yet); CaptionMax and CaptionTags are its rules.
+	Caption     string   `json:"caption"`
+	CaptionMax  int      `json:"captionMax"`
+	CaptionTags []string `json:"captionTags"`
 }

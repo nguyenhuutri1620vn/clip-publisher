@@ -374,3 +374,9 @@ button.link.danger { color: var(--red); }
 /* Posting check (ffprobe) warnings under the player */
 .banner .checks { margin: 4px 0 0; padding-left: 18px; }
 .sidebar-search select { width: 100%; margin-top: 6px; }
+
+.caption-box { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.caption-head { display: flex; justify-content: space-between; align-items: baseline; }
+.caption-box textarea { resize: vertical; min-height: 44px; line-height: 1.5; }
+.caption-actions { display: flex; gap: 8px; }
+.caption-box .over { color: var(--red); }
