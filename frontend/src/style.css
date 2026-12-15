@@ -383,3 +383,14 @@ button.link.danger { color: var(--red); }
 .caption-box textarea { resize: vertical; min-height: 44px; line-height: 1.5; }
 .caption-actions { display: flex; gap: 8px; }
 .caption-box .over { color: var(--red); }
+
+.batch { margin-top: 24px; padding-top: 16px; border-top: 0.5px solid var(--separator); display: flex; flex-direction: column; gap: 10px; }
+.batch-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.batch-list { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow-y: auto; border: 0.5px solid var(--separator); border-radius: var(--r-sm); }
+.batch-list li { padding: 8px 12px; }
+.batch-list li + li { border-top: 0.5px solid var(--separator); }
+.batch-list li.off { opacity: 0.55; }
+.batch-list label { display: flex; gap: 8px; align-items: baseline; }
+.batch-name { font-weight: 600; white-space: nowrap; }
+.batch-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.batch-preview { margin-left: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

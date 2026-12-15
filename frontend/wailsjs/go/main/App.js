@@ -30,6 +30,10 @@ export function CreateVideo(arg1, arg2, arg3) {
   return window['go']['main']['App']['CreateVideo'](arg1, arg2, arg3);
 }
 
+export function CreateVideos(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['CreateVideos'](arg1, arg2, arg3, arg4);
+}
+
 export function Delete(arg1) {
   return window['go']['main']['App']['Delete'](arg1);
 }
@@ -96,6 +100,10 @@ export function OpenFolder(arg1) {
 
 export function PickPhoto(arg1, arg2, arg3) {
   return window['go']['main']['App']['PickPhoto'](arg1, arg2, arg3);
+}
+
+export function PickScriptFolder() {
+  return window['go']['main']['App']['PickScriptFolder']();
 }
 
 export function Preview(arg1) {

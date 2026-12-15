@@ -105,6 +105,15 @@ func (s *Store) migrate() error {
 			return err
 		}
 	}
+	if v < 7 {
+		// v7: render as soon as the script is written (videos imported from a folder).
+		if _, err := s.db.Exec("ALTER TABLE videos ADD COLUMN auto_render INTEGER NOT NULL DEFAULT 0"); err != nil {
+			return fmt.Errorf("migrate v7: %w", err)
+		}
+		if _, err := s.db.Exec("PRAGMA user_version = 7"); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

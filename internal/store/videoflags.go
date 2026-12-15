@@ -19,3 +19,19 @@ func (s *Store) MaxEpisode() (int, error) {
 	err := s.db.QueryRow(`SELECT COALESCE(MAX(episode), 0) FROM videos`).Scan(&n)
 	return n, err
 }
+
+// SetAutoRender marks a video to render as soon as its script is written.
+func (s *Store) SetAutoRender(videoID int64, on bool) error {
+	_, err := s.db.Exec(`UPDATE videos SET auto_render = ? WHERE id = ?`, on, videoID)
+	return err
+}
+
+// TakeAutoRender reports whether a video was marked to render after its script, and clears the mark.
+func (s *Store) TakeAutoRender(videoID int64) (bool, error) {
+	res, err := s.db.Exec(`UPDATE videos SET auto_render = 0 WHERE id = ? AND auto_render <> 0`, videoID)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
