@@ -513,6 +513,9 @@ export namespace service {
 	    logTail: string[];
 	    progress?: ProgressDTO;
 	    musicOnly: boolean;
+	    caption: string;
+	    captionMax: number;
+	    captionTags: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new VideoDetail(source);
@@ -535,6 +538,9 @@ export namespace service {
 	        this.logTail = source["logTail"];
 	        this.progress = this.convertValues(source["progress"], ProgressDTO);
 	        this.musicOnly = source["musicOnly"];
+	        this.caption = source["caption"];
+	        this.captionMax = source["captionMax"];
+	        this.captionTags = source["captionTags"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

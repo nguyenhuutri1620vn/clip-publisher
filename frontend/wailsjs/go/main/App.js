@@ -126,6 +126,10 @@ export function RunDoctor() {
   return window['go']['main']['App']['RunDoctor']();
 }
 
+export function SaveCaption(arg1, arg2) {
+  return window['go']['main']['App']['SaveCaption'](arg1, arg2);
+}
+
 export function SaveSettings(arg1) {
   return window['go']['main']['App']['SaveSettings'](arg1);
 }
@@ -136,4 +140,8 @@ export function SetMusic(arg1, arg2) {
 
 export function StartupError() {
   return window['go']['main']['App']['StartupError']();
+}
+
+export function WriteCaption(arg1) {
+  return window['go']['main']['App']['WriteCaption'](arg1);
 }
