@@ -185,3 +185,23 @@ func TestYouTubeTitle(t *testing.T) {
 		t.Errorf("len %d", len(got))
 	}
 }
+
+func TestCancelYouTubeLogin(t *testing.T) {
+	e := setup(t)
+	opened := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		_, err := e.svc.ConnectYouTube(context.Background(), "id", "secret", func(string) error { close(opened); return nil })
+		done <- err
+	}()
+	<-opened
+	e.svc.CancelConnectYouTube()
+	select {
+	case err := <-done:
+		if err == nil || !strings.Contains(err.Error(), "huỷ") {
+			t.Fatalf("err %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("login kept waiting after cancel")
+	}
+}

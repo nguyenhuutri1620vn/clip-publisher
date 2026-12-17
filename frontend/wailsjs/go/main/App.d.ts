@@ -12,6 +12,8 @@ export function Cancel(arg1:number):Promise<void>;
 
 export function CancelAutoPost(arg1:number,arg2:string):Promise<void>;
 
+export function CancelConnectYouTube():Promise<void>;
+
 export function Chat(arg1:number,arg2:string):Promise<void>;
 
 export function ChooseOwnImage(arg1:number,arg2:string,arg3:string,arg4:string):Promise<void>;

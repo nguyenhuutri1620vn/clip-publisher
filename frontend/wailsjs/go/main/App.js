@@ -14,6 +14,10 @@ export function CancelAutoPost(arg1, arg2) {
   return window['go']['main']['App']['CancelAutoPost'](arg1, arg2);
 }
 
+export function CancelConnectYouTube() {
+  return window['go']['main']['App']['CancelConnectYouTube']();
+}
+
 export function Chat(arg1, arg2) {
   return window['go']['main']['App']['Chat'](arg1, arg2);
 }

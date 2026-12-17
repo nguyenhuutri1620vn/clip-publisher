@@ -63,7 +63,9 @@ export default function SocialAccounts() {
               <li><Link url="https://console.cloud.google.com/projectcreate">Tạo project</Link> trên Google Cloud.</li>
               <li>Bật <Link url="https://console.cloud.google.com/apis/library/youtube.googleapis.com">YouTube Data API v3</Link>.</li>
               <li>Mở <Link url="https://console.cloud.google.com/auth/branding">màn hình đồng ý OAuth</Link>, chọn External.
-                Sau đó ở mục Audience bấm <em>Publish app</em> (In production). Nếu để Testing, đăng nhập hết hạn sau 7 ngày.</li>
+                Ở mục <Link url="https://console.cloud.google.com/auth/audience">Audience</Link>, thêm Gmail của bạn vào <em>Test users</em>
+                (ở chế độ Testing, cứ 7 ngày phải kết nối lại). Muốn khỏi kết nối lại thì điền trang chủ và chính sách quyền riêng tư
+                ở mục Branding rồi bấm <em>Publish app</em>.</li>
               <li><Link url="https://console.cloud.google.com/auth/clients">Tạo OAuth client</Link> loại <em>Desktop app</em>, rồi chép Client ID và Client secret vào đây.</li>
               <li>Bấm Kết nối. Google sẽ báo app chưa được xác minh: chọn <em>Nâng cao → Đi tới … (không an toàn)</em>, vì app này là của chính bạn.</li>
             </ol>
@@ -82,6 +84,9 @@ export default function SocialAccounts() {
                         onClick={() => run('yt', api.ConnectYouTube(yt.id, yt.secret).then(() => setYt({id: '', secret: ''})))}>
                   {busy === 'yt' ? 'Đang chờ bạn đăng nhập trong trình duyệt…' : 'Kết nối YouTube'}
                 </button>
+                {busy === 'yt' && (
+                  <button className="link-btn small" onClick={() => api.CancelConnectYouTube()}>Huỷ</button>
+                )}
               </span>
             </div>
           </>

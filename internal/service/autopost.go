@@ -114,7 +114,18 @@ func (s *Service) SocialStatus() SocialDTO {
 // ConnectYouTube signs in to Google in the browser (open shows the page) and saves the login.
 func (s *Service) ConnectYouTube(ctx context.Context, clientID, clientSecret string, open func(string) error) (string, error) {
 	app := social.GoogleApp{ClientID: strings.TrimSpace(clientID), ClientSecret: strings.TrimSpace(clientSecret)}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	s.mu.Lock()
+	if s.ytCancel != nil {
+		s.ytCancel() // a new attempt replaces one still waiting
+	}
+	s.ytCancel = cancel
+	s.mu.Unlock()
 	refresh, err := s.d.YouTube.Authorize(ctx, app, open)
+	if errors.Is(err, context.Canceled) {
+		return "", errors.New("Đã huỷ kết nối YouTube")
+	}
 	if err != nil {
 		return "", err
 	}
@@ -134,6 +145,16 @@ func (s *Service) ConnectYouTube(ctx context.Context, clientID, clientSecret str
 	m := s.socialMeta()
 	m.YouTubeChannel = channel
 	return channel, s.saveSocialMeta(m)
+}
+
+// CancelConnectYouTube stops waiting for the Google login page (e.g. Google refused it).
+func (s *Service) CancelConnectYouTube() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.ytCancel != nil {
+		s.ytCancel()
+		s.ytCancel = nil
+	}
 }
 
 // DisconnectYouTube forgets the YouTube login (the Google app stays allowed in the Google account

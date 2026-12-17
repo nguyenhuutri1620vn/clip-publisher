@@ -274,6 +274,11 @@ func (a *App) ConnectYouTube(clientID, clientSecret string) (string, error) {
 	})
 }
 
+// CancelConnectYouTube stops waiting for the Google login.
+func (a *App) CancelConnectYouTube() error {
+	return a.call(func() error { a.svc.CancelConnectYouTube(); return nil })
+}
+
 func (a *App) DisconnectYouTube() error {
 	return a.call(func() error { return a.svc.DisconnectYouTube() })
 }

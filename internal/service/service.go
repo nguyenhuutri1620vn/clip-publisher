@@ -64,6 +64,7 @@ type Service struct {
 	// autoposts are queued, running or failed automatic posts by postKey.
 	autoposts map[string]*AutoPostDTO
 	fbPending map[string]social.FBPage // Pages listed while connecting Facebook
+	ytCancel  context.CancelFunc       // stops a YouTube login that is still waiting
 	mu        sync.Mutex
 	progress  map[int64]*ProgressDTO
 	logTail   map[int64][]string
