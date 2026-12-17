@@ -38,6 +38,9 @@ type PostDTO struct {
 	Posted   bool   `json:"posted"`
 	PostedAt string `json:"postedAt"`
 	URL      string `json:"url"`
+	// CanAuto: the app can post here by itself (account connected); Auto is a running or failed post.
+	CanAuto bool         `json:"canAuto"`
+	Auto    *AutoPostDTO `json:"auto"`
 }
 
 func (s *Service) postDTOs(videoID int64) []PostDTO {
@@ -48,7 +51,7 @@ func (s *Service) postDTOs(videoID int64) []PostDTO {
 	}
 	out := make([]PostDTO, 0, len(Platforms))
 	for _, pl := range Platforms {
-		d := PostDTO{Platform: pl}
+		d := PostDTO{Platform: pl, CanAuto: s.connected(pl.Key), Auto: s.autoPost(videoID, pl.Key)}
 		if p, ok := done[pl.Key]; ok {
 			d.Posted, d.PostedAt, d.URL = true, p.PostedAt.Local().Format("02/01/2006 15:04"), p.URL
 		}

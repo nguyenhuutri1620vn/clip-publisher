@@ -95,3 +95,12 @@ func CheckVideo(probeJSON string) ([]string, error) {
 	}
 	return out, nil
 }
+
+// ProbeSeconds reads the container duration from ProbeCmd output.
+func ProbeSeconds(probeJSON string) (float64, error) {
+	var p probeOut
+	if err := json.Unmarshal([]byte(probeJSON), &p); err != nil {
+		return 0, fmt.Errorf("không đọc được kết quả ffprobe: %w", err)
+	}
+	return strconv.ParseFloat(p.Format.Duration, 64)
+}
