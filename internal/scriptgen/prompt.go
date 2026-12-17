@@ -50,6 +50,10 @@ Rules:
     exactly one of: "to" {x, y, rotate, scale, opacity, mirror} (camera: x, y = view centre, scale = zoom 0.25–8),
     "action" (character: rally, bow, kneel, sit, stand_up, raise_flag, look), "walk_to" [x, y] with "for" > 0
     (character), or "follow": "<actor id>" (camera only). Never two moves of one actor on the same property at once.
+  - A slide lasts exactly as long as its narration is spoken, and a move that runs past its slide's end still runs
+    into the next slide of the shot. Estimate the spoken time as about 4 Vietnamese words per second plus every
+    [pause]; keep "at" + "for" of each move at most that estimate minus 0.5 s (a 13-word line with one 300 ms pause
+    is about 3.6 s: "for" at most 3). Never give every slide the same "for" without checking its narration.
   - Shot "transition": "cut", "dissolve", {"kind": "match", "from": "<actor of previous shot>", "to": "<actor of this shot>"}
     or {"kind": "follow", "direction": "left|right|up|down"}. Transitions never add time.
   - A slide without "shot" is its own one-slide shot with its own "scene" (and "transition": "cut" or "dissolve" only).
@@ -116,6 +120,23 @@ Its head and headdress reach about 1.1 x "height" above its "baseline"; a camera
 canvas y p at screen y 720 + s*(p - c), which must stay at least 320 for the head top. Fix it decisively: raise
 the camera "y" to the figure's head or chest, zoom in less, or make the figure shorter (height about 600 or less
 for a baseline near 1100). Change only the camera moves and figures named in the errors.`
+
+// overlapFixHints explain the cross-slide overlap rule (make-video-free timeline check, ruling R6).
+const overlapFixHints = `Two moves of one actor on the same property overlap in time because the EARLIER slide's move runs past the end of
+that slide: a slide lasts only as long as its narration is spoken (about 4 Vietnamese words per second plus every
+[pause]), so a long "for" on a short line spills into the next slide. The error gives both start times in seconds
+from the video start; their difference is how long the earlier slide really lasts. Fix it on the earlier slide:
+make its "at" + "for" at least 0.5 s shorter than that difference. Do not lengthen the narration and do not touch
+the later slide's move. Change only the moves named in the errors.`
+
+func hasOverlapError(errs []string) bool {
+	for _, e := range errs {
+		if strings.Contains(e, " overlap on ") && strings.Contains(e, "moves of ") {
+			return true
+		}
+	}
+	return false
+}
 
 func hasHeadError(errs []string) bool {
 	for _, e := range errs {
@@ -186,6 +207,9 @@ func BuildPrompt(contract string, examples []string, r Request) string {
 		}
 		if hasHeadError(r.Errors) {
 			w("HOW TO FIX CUT-OFF HEADS", headFixHints)
+		}
+		if hasOverlapError(r.Errors) {
+			w("HOW TO FIX OVERLAPPING MOVES", overlapFixHints)
 		}
 	}
 	if r.Input != "" {
