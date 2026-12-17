@@ -125,7 +125,7 @@ func TestAutoPostYouTubeAndFacebook(t *testing.T) {
 		t.Fatalf("%+v", yt)
 	}
 	sn := f.ytMeta["snippet"].(map[string]any)
-	if sn["title"] != "Ep 44 | Vì sao nỏ thần mất linh?" || !strings.Contains(sn["description"].(string), "#matsu") ||
+	if sn["title"] != "Ep 44 | Vì sao nỏ thần mất linh? #Shorts" || !strings.Contains(sn["description"].(string), "#matsu") ||
 		f.ytMeta["status"].(map[string]any)["privacyStatus"] != "public" {
 		t.Fatalf("%v", f.ytMeta)
 	}
@@ -171,9 +171,9 @@ func TestAutoPostYouTubeAndFacebook(t *testing.T) {
 
 func TestYouTubeTitle(t *testing.T) {
 	cases := map[string]string{
-		"Ep 3 | Ai dựng cầu? #lichsuvietnam #matsu": "Ep 3 | Ai dựng cầu?",
-		"#lichsuvietnam":        "Fallback",
-		"Giữa #tag câu vẫn còn": "Giữa câu vẫn còn",
+		"Ep 3 | Ai dựng cầu? #lichsuvietnam #matsu": "Ep 3 | Ai dựng cầu? #Shorts",
+		"#lichsuvietnam":        "Fallback #Shorts",
+		"Giữa #tag câu vẫn còn": "Giữa câu vẫn còn #Shorts",
 	}
 	for in, want := range cases {
 		if got := youtubeTitle(in, "Fallback"); got != want {
@@ -181,8 +181,14 @@ func TestYouTubeTitle(t *testing.T) {
 		}
 	}
 	long := strings.Repeat("á", 150)
-	if got := []rune(youtubeTitle(long, "")); len(got) != 100 {
-		t.Errorf("len %d", len(got))
+	if got := youtubeTitle(long, ""); len([]rune(got)) > 100 || !strings.HasSuffix(got, " #Shorts") {
+		t.Errorf("len %d %q", len([]rune(got)), got)
+	}
+	if d := youtubeDescription("Câu hỏi? #matsu"); d != "Câu hỏi? #matsu #Shorts" {
+		t.Errorf("description %q", d)
+	}
+	if d := youtubeDescription("Có sẵn #shorts"); d != "Có sẵn #shorts" {
+		t.Errorf("description %q", d)
 	}
 }
 

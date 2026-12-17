@@ -348,17 +348,30 @@ func label(key string) string {
 
 var hashtagRe = regexp.MustCompile(`(^|\s)#[\p{L}\p{N}_]+`)
 
-// youtubeTitle is the caption without hashtags (YouTube shows them above the title otherwise),
-// at most 100 characters; the video title if nothing is left.
+// shortsTag asks YouTube to file the upload under Shorts (the video is vertical and under 3 min;
+// the tag is YouTube's documented hint for videos the automatic check might miss).
+const shortsTag = "#Shorts"
+
+// youtubeTitle is the caption without hashtags, ending with #Shorts, at most 100 characters;
+// the video title if the caption has no text.
 func youtubeTitle(capText, fallback string) string {
 	t := strings.Join(strings.Fields(hashtagRe.ReplaceAllString(capText, " ")), " ")
 	if t == "" {
 		t = fallback
 	}
-	if r := []rune(t); len(r) > 100 {
-		t = strings.TrimSpace(string(r[:99])) + "…"
+	room := 100 - len([]rune(shortsTag)) - 1
+	if r := []rune(t); len(r) > room {
+		t = strings.TrimSpace(string(r[:room-1])) + "…"
 	}
-	return t
+	return t + " " + shortsTag
+}
+
+// youtubeDescription is the caption with #Shorts added if it is not there yet.
+func youtubeDescription(capText string) string {
+	if strings.Contains(strings.ToLower(capText), strings.ToLower(shortsTag)) {
+		return capText
+	}
+	return strings.TrimSpace(capText + " " + shortsTag)
 }
 
 func (s *Service) runPost(ctx context.Context, videoID int64, platform string) error {
@@ -396,7 +409,7 @@ func (s *Service) runPost(ctx context.Context, videoID int64, platform string) e
 			tags = append(tags, strings.TrimPrefix(h, "#"))
 		}
 		id, err := s.d.YouTube.Upload(ctx, access, file, social.YouTubeVideo{
-			Title: youtubeTitle(text, v.Title), Description: text, Tags: tags, Privacy: s.socialMeta().YouTubePrivacy,
+			Title: youtubeTitle(text, v.Title), Description: youtubeDescription(text), Tags: tags, Privacy: s.socialMeta().YouTubePrivacy,
 		}, progress)
 		if err != nil {
 			return err
