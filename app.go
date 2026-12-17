@@ -23,6 +23,7 @@ import (
 	"clip-publisher/internal/runner"
 	"clip-publisher/internal/scriptmodel"
 	"clip-publisher/internal/service"
+	"clip-publisher/internal/social"
 	"clip-publisher/internal/store"
 	"clip-publisher/internal/workspace"
 )
@@ -111,10 +112,11 @@ func (a *App) startup(ctx context.Context) {
 	a.settings = s
 	a.svc = service.New(service.Deps{
 		Store: st, WS: ws, Settings: a.getSettings, Runner: runner.ExecRunner{},
-		Emit:   func(name string, data any) { runtime.EventsEmit(ctx, name, data) },
-		Notify: func(title, body string) { _ = notify.Send(title, body) },
-		Trash:  notify.MoveToTrash,
-		Log:    a.log,
+		Emit:    func(name string, data any) { runtime.EventsEmit(ctx, name, data) },
+		Notify:  func(title, body string) { _ = notify.Send(title, body) },
+		Trash:   notify.MoveToTrash,
+		Log:     a.log,
+		Secrets: social.Keychain{Service: "clip-publisher"},
 	})
 	if err := a.svc.Recover(); err != nil {
 		a.startErr = err
@@ -251,6 +253,68 @@ func (a *App) RevealVideoFile(id int64) error {
 		}
 		return exec.Command("/usr/bin/open", "-R", path).Run()
 	})
+}
+
+// SocialStatus reports which posting accounts are connected.
+func (a *App) SocialStatus() (service.SocialDTO, error) {
+	if err := a.ready(); err != nil {
+		return service.SocialDTO{}, err
+	}
+	return a.svc.SocialStatus(), nil
+}
+
+// ConnectYouTube opens the Google login in the browser and waits (up to 5 min) for it to finish.
+func (a *App) ConnectYouTube(clientID, clientSecret string) (string, error) {
+	if err := a.ready(); err != nil {
+		return "", err
+	}
+	return a.svc.ConnectYouTube(a.ctx, clientID, clientSecret, func(u string) error {
+		runtime.BrowserOpenURL(a.ctx, u)
+		return nil
+	})
+}
+
+func (a *App) DisconnectYouTube() error {
+	return a.call(func() error { return a.svc.DisconnectYouTube() })
+}
+
+func (a *App) SetYouTubePrivacy(p string) error {
+	return a.call(func() error { return a.svc.SetYouTubePrivacy(p) })
+}
+
+// FacebookPages lists the Pages a Graph API Explorer user token can post to.
+func (a *App) FacebookPages(appID, appSecret, userToken string) ([]service.FBPageDTO, error) {
+	if err := a.ready(); err != nil {
+		return nil, err
+	}
+	return a.svc.FacebookPages(a.ctx, appID, appSecret, userToken)
+}
+
+func (a *App) ConnectFacebook(pageID string) error {
+	return a.call(func() error { return a.svc.ConnectFacebook(a.ctx, pageID) })
+}
+
+func (a *App) DisconnectFacebook() error {
+	return a.call(func() error { return a.svc.DisconnectFacebook() })
+}
+
+// AutoPost queues the upload of a finished video to YouTube or Facebook.
+func (a *App) AutoPost(id int64, platform string) error {
+	return a.call(func() error { return a.svc.AutoPost(id, platform) })
+}
+
+// CancelAutoPost stops an upload, or dismisses a failed one.
+func (a *App) CancelAutoPost(id int64, platform string) error {
+	return a.call(func() error { a.svc.CancelAutoPost(id, platform); return nil })
+}
+
+// OpenURL opens a link in the default browser (setup guides).
+func (a *App) OpenURL(u string) error {
+	if !strings.HasPrefix(u, "https://") {
+		return errors.New("Link không hợp lệ")
+	}
+	runtime.BrowserOpenURL(a.ctx, u)
+	return nil
 }
 
 func (a *App) Chat(id int64, message string) error {

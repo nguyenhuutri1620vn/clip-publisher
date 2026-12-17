@@ -6,7 +6,11 @@ import {pipeline} from '../models';
 import {photos} from '../models';
 import {config} from '../models';
 
+export function AutoPost(arg1:number,arg2:string):Promise<void>;
+
 export function Cancel(arg1:number):Promise<void>;
+
+export function CancelAutoPost(arg1:number,arg2:string):Promise<void>;
 
 export function Chat(arg1:number,arg2:string):Promise<void>;
 
@@ -18,11 +22,19 @@ export function CleanupPreview(arg1:number):Promise<service.CleanupResult>;
 
 export function ClearVoice(arg1:number,arg2:string):Promise<void>;
 
+export function ConnectFacebook(arg1:string):Promise<void>;
+
+export function ConnectYouTube(arg1:string,arg2:string):Promise<string>;
+
 export function CreateVideo(arg1:string,arg2:string,arg3:string):Promise<number>;
 
 export function CreateVideos(arg1:Array<string>,arg2:string,arg3:string,arg4:boolean):Promise<Array<number>>;
 
 export function Delete(arg1:number):Promise<void>;
+
+export function DisconnectFacebook():Promise<void>;
+
+export function DisconnectYouTube():Promise<void>;
 
 export function EditShotRaw(arg1:number,arg2:string,arg3:string):Promise<void>;
 
@@ -33,6 +45,8 @@ export function EditSlideRaw(arg1:number,arg2:string,arg3:string):Promise<void>;
 export function EditSlideText(arg1:number,arg2:string,arg3:string,arg4:string,arg5:string):Promise<void>;
 
 export function EffectOptions(arg1:number):Promise<pipeline.EffectOptions>;
+
+export function FacebookPages(arg1:string,arg2:string,arg3:string):Promise<Array<service.FBPageDTO>>;
 
 export function FindPhotos(arg1:number,arg2:string):Promise<Array<photos.Candidate>>;
 
@@ -55,6 +69,8 @@ export function ListVoices():Promise<Array<string>>;
 export function MarkPosted(arg1:number,arg2:string,arg3:string):Promise<void>;
 
 export function OpenFolder(arg1:number):Promise<void>;
+
+export function OpenURL(arg1:string):Promise<void>;
 
 export function OpenUploadPage(arg1:string):Promise<void>;
 
@@ -87,6 +103,10 @@ export function SetApproved(arg1:number,arg2:boolean):Promise<void>;
 export function SetEpisode(arg1:number,arg2:number):Promise<void>;
 
 export function SetMusic(arg1:number,arg2:string):Promise<void>;
+
+export function SetYouTubePrivacy(arg1:string):Promise<void>;
+
+export function SocialStatus():Promise<service.SocialDTO>;
 
 export function StartupError():Promise<string>;
 

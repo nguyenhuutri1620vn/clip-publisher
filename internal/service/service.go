@@ -22,6 +22,7 @@ import (
 	"clip-publisher/internal/pipeline"
 	"clip-publisher/internal/runner"
 	"clip-publisher/internal/scriptmodel"
+	"clip-publisher/internal/social"
 	"clip-publisher/internal/store"
 	"clip-publisher/internal/workspace"
 )
@@ -45,18 +46,28 @@ type Deps struct {
 	Probe func(ctx context.Context, mp4 string) ([]string, error)
 	// KeepAwake stops idle sleep until the returned stop is called; nil = caffeinate.
 	KeepAwake func() (stop func())
+	// Automatic posting. Secrets nil = in-memory (tests); YouTube/Facebook nil = real endpoints.
+	Secrets  social.Secrets
+	YouTube  *social.YouTube
+	Facebook *social.Facebook
+	// VideoSeconds is the length of an mp4; nil = ffprobe.
+	VideoSeconds func(ctx context.Context, mp4 string) (float64, error)
 }
 
 // Service is the orchestrator.
 type Service struct {
-	d        Deps
-	renderQ  *jobs.Queue
-	awake    *awake // keeps the Mac awake while any job runs
-	claudeQ  *jobs.Queue
-	mu       sync.Mutex
-	progress map[int64]*ProgressDTO
-	logTail  map[int64][]string
-	warnings map[string][]string // validator warnings by script path
+	d       Deps
+	renderQ *jobs.Queue
+	awake   *awake // keeps the Mac awake while any job runs
+	claudeQ *jobs.Queue
+	postQ   *jobs.Queue // automatic posts, one at a time, apart from renders
+	// autoposts are queued, running or failed automatic posts by postKey.
+	autoposts map[string]*AutoPostDTO
+	fbPending map[string]social.FBPage // Pages listed while connecting Facebook
+	mu        sync.Mutex
+	progress  map[int64]*ProgressDTO
+	logTail   map[int64][]string
+	warnings  map[string][]string // validator warnings by script path
 	// validating holds script paths whose warnings are being computed in the background.
 	validating map[string]bool
 	// durations caches a finished render's total seconds by report path; reports are never
@@ -99,6 +110,29 @@ func New(d Deps) *Service {
 			return pipeline.CheckVideo(res.Output)
 		}
 	}
+	if d.VideoSeconds == nil {
+		r, set := d.Runner, d.Settings
+		d.VideoSeconds = func(ctx context.Context, mp4 string) (float64, error) {
+			res, err := r.Run(ctx, pipeline.ProbeCmd(set(), mp4), nil)
+			if err != nil {
+				return 0, err
+			}
+			if res.ExitCode != 0 {
+				return 0, fmt.Errorf("ffprobe thoát với mã %d", res.ExitCode)
+			}
+			return pipeline.ProbeSeconds(res.Output)
+		}
+	}
+	if d.Secrets == nil {
+		d.Secrets = &social.MemSecrets{}
+	}
+	d.Secrets = social.Cached(d.Secrets) // the Keychain is read on every video detail
+	if d.YouTube == nil {
+		d.YouTube = &social.YouTube{}
+	}
+	if d.Facebook == nil {
+		d.Facebook = &social.Facebook{}
+	}
 	if d.Photos == nil {
 		d.Photos = &photos.Client{HTTP: &http.Client{Timeout: photoTimeout}}
 	}
@@ -109,7 +143,7 @@ func New(d Deps) *Service {
 		d.Notify = func(string, string) {}
 	}
 	return &Service{
-		d: d, renderQ: jobs.NewQueue(), claudeQ: jobs.NewQueue(), awake: newAwake(d.KeepAwake),
+		d: d, renderQ: jobs.NewQueue(), claudeQ: jobs.NewQueue(), postQ: jobs.NewQueue(), autoposts: map[string]*AutoPostDTO{}, awake: newAwake(d.KeepAwake),
 		progress: map[int64]*ProgressDTO{}, logTail: map[int64][]string{}, warnings: map[string][]string{},
 		validating: map[string]bool{}, durations: map[string]float64{}, vlocks: map[int64]*sync.Mutex{},
 		catalogs: map[string]pipeline.EffectCatalog{}, ownedProcess: isPipelineGroup, now: time.Now,
@@ -137,15 +171,17 @@ func (s *Service) recordPID(jobID int64) func(int) {
 func (s *Service) WaitIdle() {
 	s.claudeQ.Wait()
 	s.renderQ.Wait()
+	s.postQ.Wait()
 }
 
 // Busy reports whether any render or Claude job is running.
-func (s *Service) Busy() bool { return s.renderQ.Busy() || s.claudeQ.Busy() }
+func (s *Service) Busy() bool { return s.renderQ.Busy() || s.claudeQ.Busy() || s.postQ.Busy() }
 
 // CancelAll stops all jobs (app quit).
 func (s *Service) CancelAll() {
 	s.claudeQ.CancelAll()
 	s.renderQ.CancelAll()
+	s.postQ.CancelAll()
 }
 
 func (s *Service) changed(id int64) {

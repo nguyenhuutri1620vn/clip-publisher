@@ -273,6 +273,22 @@ export namespace service {
 	        this.reason = source["reason"];
 	    }
 	}
+	export class AutoPostDTO {
+	    state: string;
+	    percent: number;
+	    error: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AutoPostDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.state = source["state"];
+	        this.percent = source["percent"];
+	        this.error = source["error"];
+	    }
+	}
 	export class CleanupResult {
 	    videos: number;
 	    bytes: number;
@@ -287,6 +303,34 @@ export namespace service {
 	        this.videos = source["videos"];
 	        this.bytes = source["bytes"];
 	        this.errors = source["errors"];
+	    }
+	}
+	export class FBPageDTO {
+	    id: string;
+	    name: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new FBPageDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	    }
+	}
+	export class FacebookAccount {
+	    connected: boolean;
+	    page: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new FacebookAccount(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.connected = source["connected"];
+	        this.page = source["page"];
 	    }
 	}
 	export class ScriptFile {
@@ -348,6 +392,8 @@ export namespace service {
 	    posted: boolean;
 	    postedAt: string;
 	    url: string;
+	    canAuto: boolean;
+	    auto?: AutoPostDTO;
 	
 	    static createFrom(source: any = {}) {
 	        return new PostDTO(source);
@@ -361,7 +407,27 @@ export namespace service {
 	        this.posted = source["posted"];
 	        this.postedAt = source["postedAt"];
 	        this.url = source["url"];
+	        this.canAuto = source["canAuto"];
+	        this.auto = this.convertValues(source["auto"], AutoPostDTO);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class ProgressDTO {
 	    step: string;
@@ -486,6 +552,62 @@ export namespace service {
 	        this.effects = this.convertValues(source["effects"], scriptmodel.Effects);
 	        this.hasVoice = source["hasVoice"];
 	        this.artwork = this.convertValues(source["artwork"], ArtworkDTO);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class YouTubeAccount {
+	    connected: boolean;
+	    channel: string;
+	    privacy: string;
+	    privacies: string[];
+	    clientId: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new YouTubeAccount(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.connected = source["connected"];
+	        this.channel = source["channel"];
+	        this.privacy = source["privacy"];
+	        this.privacies = source["privacies"];
+	        this.clientId = source["clientId"];
+	    }
+	}
+	export class SocialDTO {
+	    youtube: YouTubeAccount;
+	    facebook: FacebookAccount;
+	    graphVersion: string;
+	    permissions: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new SocialDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.youtube = this.convertValues(source["youtube"], YouTubeAccount);
+	        this.facebook = this.convertValues(source["facebook"], FacebookAccount);
+	        this.graphVersion = source["graphVersion"];
+	        this.permissions = source["permissions"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -644,6 +766,7 @@ export namespace service {
 		    return a;
 		}
 	}
+	
 
 }
 
