@@ -22,6 +22,7 @@ export default function NewVideo({onCreated}: {onCreated: (id: number) => void})
   const [scan, setScan] = useState<FolderScan | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [autoRender, setAutoRender] = useState(true);
+  const [engine, setEngine] = useState<'2d' | '3d'>('2d');
 
   useEffect(() => {
     api.GetSettings().then(s => { setVoice(s.default_voice); setTrack(s.default_music); });
@@ -32,7 +33,8 @@ export default function NewVideo({onCreated}: {onCreated: (id: number) => void})
   const create = () => {
     setBusy(true);
     setErr('');
-    api.CreateVideo(text, voice, track).then(onCreated).catch(e => { setErr(errText(e)); setBusy(false); });
+    const start = engine === '3d' ? api.CreateVideo3D : api.CreateVideo;
+    start(text, voice, track).then(onCreated).catch(e => { setErr(errText(e)); setBusy(false); });
   };
 
   const pickFolder = () => {
@@ -66,6 +68,21 @@ export default function NewVideo({onCreated}: {onCreated: (id: number) => void})
         Claude sẽ viết script, bạn duyệt rồi mới render.
       </p>
       <div className="new-form">
+        <div className="engine-switch" role="radiogroup" aria-label="Kiểu video">
+          <button role="radio" aria-checked={engine === '2d'} className={engine === '2d' ? 'on' : ''}
+                  disabled={busy} onClick={() => setEngine('2d')}>
+            2D sơn mài
+          </button>
+          <button role="radio" aria-checked={engine === '3d'} className={engine === '3d' ? 'on' : ''}
+                  disabled={busy} onClick={() => setEngine('3d')}>
+            3D
+          </button>
+          <span className="dim small">
+            {engine === '3d'
+              ? 'Camera bay trong cảnh 3D (thành, cổng, trống đồng, núi…), chưa có nhân vật.'
+              : 'Tranh sơn mài 2D có nhân vật và hoạt cảnh.'}
+          </span>
+        </div>
         <textarea value={text} onChange={e => setText(e.target.value)} placeholder={sample} autoFocus/>
         <div className="field-row">
           <label className="field">

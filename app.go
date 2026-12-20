@@ -202,6 +202,14 @@ func (a *App) CreateVideo(input, voice, music string) (int64, error) {
 	return a.svc.CreateFromText(input, voice, music)
 }
 
+// CreateVideo3D starts a 3D video (make-video-3d) from free-form text.
+func (a *App) CreateVideo3D(input, voice, music string) (int64, error) {
+	if err := a.ready(); err != nil {
+		return 0, err
+	}
+	return a.svc.CreateFromText3D(input, voice, music)
+}
+
 // PickScriptFolder asks for a folder of .md/.txt scripts and lists them (empty Dir = cancelled).
 func (a *App) PickScriptFolder() (service.FolderScan, error) {
 	dir, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: "Chọn thư mục kịch bản (.md, .txt)"})

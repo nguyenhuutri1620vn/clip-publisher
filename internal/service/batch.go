@@ -120,7 +120,7 @@ func (s *Service) CreateFromFiles(paths []string, voice, music string, autoRende
 	}
 	var ids []int64
 	for _, text := range texts {
-		id, err := s.createFromText(text, voice, music, autoRender)
+		id, err := s.createFromText(text, voice, music, autoRender, false)
 		if err != nil {
 			return ids, err
 		}
