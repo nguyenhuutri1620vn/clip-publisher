@@ -160,7 +160,7 @@ func (s *Service) render(videoID int64) error {
 	}
 	// A change of music (or music volume) only needs the audio mixed again on the last render.
 	from := s.remixSource(v, sc, music, set)
-	if from != nil && !pipeline.RemixSupported(context.Background(), set, s.d.Runner) {
+	if from != nil && !pipeline.RemixSupported(context.Background(), set, s.d.Runner, ver.ScriptPath) {
 		from = nil
 	}
 	m, vol := musicKey(music, set.MusicVolume)

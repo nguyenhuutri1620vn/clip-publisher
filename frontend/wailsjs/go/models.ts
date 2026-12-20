@@ -15,6 +15,8 @@ export namespace config {
 	    music_volume: number;
 	    max_new_artwork: number;
 	    artwork_self_review: boolean;
+	    video3d_repo: string;
+	    video3d_python: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -36,6 +38,8 @@ export namespace config {
 	        this.music_volume = source["music_volume"];
 	        this.max_new_artwork = source["max_new_artwork"];
 	        this.artwork_self_review = source["artwork_self_review"];
+	        this.video3d_repo = source["video3d_repo"];
+	        this.video3d_python = source["video3d_python"];
 	    }
 	}
 
@@ -719,6 +723,7 @@ export namespace service {
 	    posts: PostDTO[];
 	    captionMax: number;
 	    captionTags: string[];
+	    engine: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new VideoDetail(source);
@@ -746,6 +751,7 @@ export namespace service {
 	        this.posts = this.convertValues(source["posts"], PostDTO);
 	        this.captionMax = source["captionMax"];
 	        this.captionTags = source["captionTags"];
+	        this.engine = source["engine"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

@@ -68,6 +68,7 @@ export default function VideoView({id, onGone, onDelete, chatRequest = 0}: {
           <h2>{v.title || 'Chưa có tiêu đề'}</h2>
           <div className="row-meta">
             <StatusBadge status={v.status} queuePos={v.queuePos}/>
+            {d.engine === '3d' && <span className="engine-tag">3D</span>}
             {d.currentVersion > 0 && <span>Script v{d.currentVersion}</span>}
             {d.voice && <span>Giọng {d.voice}</span>}
             {v.editable ? (

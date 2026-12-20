@@ -30,6 +30,8 @@ export function ConnectYouTube(arg1:string,arg2:string):Promise<string>;
 
 export function CreateVideo(arg1:string,arg2:string,arg3:string):Promise<number>;
 
+export function CreateVideo3D(arg1:string,arg2:string,arg3:string):Promise<number>;
+
 export function CreateVideos(arg1:Array<string>,arg2:string,arg3:string,arg4:boolean):Promise<Array<number>>;
 
 export function Delete(arg1:number):Promise<void>;

@@ -22,6 +22,9 @@ type Request struct {
 	Catalog      string // theme artwork, one "name — title — description" per line
 	ArtworkLimit int    // most new drawings Claude may ask for
 	Drawn        string // artwork already drawn for this video (edits), one per line
+
+	// Engine3D asks for a make-video-3d script (schema "3d-1.0") instead of a history-shorts one.
+	Engine3D bool
 }
 
 const maxChat = 10
@@ -138,13 +141,46 @@ func hasActorError(errs []string) bool {
 const fixRules = `The previous script failed validation with the VALIDATOR ERRORS below. Fix exactly these errors, change nothing else.`
 
 // BuildPrompt assembles the full prompt sent on stdin.
+// rules3D replace rules for 3D scripts: the CONTRACT is make-video-3d's docs/contract.md.
+const rules3D = `You write script.json files for "make-video-3d" (scene3d), a CLI that renders 1080x1920 Vietnamese-history
+short videos as 3D scenes in a lacquer-painting style: a camera moves through objects standing on a ground plane.
+The owner writes scenes in Vietnamese like:
+  CẢNH n / Thời gian / Hình ảnh / Chữ trên hình / Lời đọc
+
+Reply with ONE JSON object and nothing else (no prose, no code fences):
+{"script": <the complete script.json>, "notes": {"slides": {"<slide id>": {"note": "...", "time_hint": "..."}}}, "summary": "<one short Vietnamese sentence describing what you did or changed>", "new_artwork": []}
+
+Rules:
+- "schema_version": "3d-1.0". Follow the CONTRACT exactly; use only object types, camera moves, worlds and fields it defines.
+- "Chữ trên hình" -> slide "title" (short) and "subtitle"; "Lời đọc" -> "narration" (Vietnamese, max 600 chars).
+- "Hình ảnh" -> a small 3D scene: pick objects from the CONTRACT catalog, place them with sensible sizes in metres
+  (subject near the origin, far scenery 30-70 m behind on negative z), and give each slide one camera move that
+  shows the subject well and changes from slide to slide (orbit, dolly, crane, fly_through, pan).
+- There are no people in 3D. Show events with places, objects and symbols; say in notes.slides.<id>.note what the
+  owner may want to add later.
+- "Thời gian" goes ONLY into notes.slides.<id>.time_hint (verbatim, e.g. "0:04 – 0:12"); never into the script.
+- Each slide "id" is a Vietnamese slug without diacritics matching ^[a-z0-9][a-z0-9_-]{0,31}$, unique.
+- Never write narration words in ALL CAPITALS (the voice engine reads them as English); capitals are fine in "title".
+- A narration must be speakable in 0.3–14 seconds (about 40 syllables max); a slide lasts at most 15 s. Split long scenes.
+- Legendary or unverified statements get "claim": true. Fill "sources" with real citations you are confident exist.
+  Append "[CẦN KIỂM TRA: <what to verify>]" to every source or detail (numbers, years, pages) you are not certain of.
+  Never remove an existing "[CẦN KIỂM TRA" marker or "claim" flag.
+- When "Hình ảnh" asks for a real photo, a specific artifact or a person's likeness, use the closest objects and say so
+  in notes.slides.<id>.note, including the words "cần ảnh thật" when a real photo is wanted. AI images are never evidence.
+- "new_artwork" is always [].
+- Write notes and summary in Vietnamese.`
+
 func BuildPrompt(contract string, examples []string, r Request) string {
 	var b strings.Builder
 	w := func(title, body string) {
 		b.WriteString("\n\n===== " + title + " =====\n")
 		b.WriteString(strings.TrimSpace(body))
 	}
-	b.WriteString(rules)
+	if r.Engine3D {
+		b.WriteString(rules3D)
+	} else {
+		b.WriteString(rules)
+	}
 	if r.Current != nil {
 		b.WriteString("\n\n" + editRules)
 	}
@@ -152,7 +188,7 @@ func BuildPrompt(contract string, examples []string, r Request) string {
 		b.WriteString("\n\n" + fixRules)
 	}
 	w("CONTRACT", contract)
-	if r.Catalog != "" {
+	if r.Catalog != "" && !r.Engine3D {
 		w("ARTWORK CATALOG", artworkRules(r.ArtworkLimit)+"\n\n"+r.Catalog)
 	}
 	if r.Drawn != "" {
