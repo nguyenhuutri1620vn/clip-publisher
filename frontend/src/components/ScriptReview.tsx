@@ -76,7 +76,7 @@ export default function ScriptReview({d, busy, currentSlide, onSeek, act}: Props
             {shot && <ShotCard shot={shot} slides={shotSlides(d.slides, shot.id)} videoId={d.video.id} busy={busy}/>}
             <SlideCard index={i + 1} s={s} videoId={d.video.id} busy={busy}
                        warnings={slideWarnings(s.id)}
-                       current={s.id === currentSlide} onSeek={onSeek} act={act}/>
+                       current={s.id === currentSlide} is3d={d.engine === '3d'} onSeek={onSeek} act={act}/>
           </Fragment>
         );
       })}
@@ -141,11 +141,11 @@ function ShotCard({shot, slides, videoId, busy}: {shot: ShotDTO; slides: string;
 }
 
 type CardProps = {
-  index: number; s: SlideDTO; videoId: number; busy: boolean; warnings: Warning[]; current: boolean;
+  index: number; s: SlideDTO; videoId: number; busy: boolean; warnings: Warning[]; current: boolean; is3d: boolean;
   onSeek: (sec: number) => void; act: (p: Promise<unknown>) => Promise<unknown>;
 };
 
-function SlideCard({index, s, videoId, busy, warnings, current, onSeek, act}: CardProps) {
+function SlideCard({index, s, videoId, busy, warnings, current, is3d, onSeek, act}: CardProps) {
   const [editing, setEditing] = useState(false);
   const [effectsOpen, setEffectsOpen] = useState(false);
   const [raw, setRaw] = useState(false);
@@ -313,12 +313,12 @@ function SlideCard({index, s, videoId, busy, warnings, current, onSeek, act}: Ca
           {s.startSec > 0 || index === 1 ? (
             <button className="link" onClick={() => onSeek(s.startSec)}>Xem cảnh này</button>
           ) : null}
-          {!editing && (s.shot ? (
+          {!editing && !is3d && (s.shot ? (
             <button className="link" disabled title="Cảnh này nằm trong cảnh quay hoạt hình: make-video-free chưa cho đặt ảnh trong cảnh quay">Tìm ảnh</button>
           ) : (
             <button className="link" disabled={busy} onClick={() => setPhotoOpen(o => !o)}>{s.photoUrl ? 'Đổi ảnh' : 'Tìm ảnh'}</button>
           ))}
-          {!editing && <button className="link" disabled={busy} onClick={() => setEffectsOpen(o => !o)}>Hiệu ứng</button>}
+          {!editing && !is3d && <button className="link" disabled={busy} onClick={() => setEffectsOpen(o => !o)}>Hiệu ứng</button>}
           {s.hasVoice && (
             <ConfirmButton className="link" label="Thu lại giọng" confirm="Bấm lần nữa để xoá giọng cảnh này"
                            disabled={busy} onConfirm={() => act(api.ClearVoice(videoId, s.id))}/>

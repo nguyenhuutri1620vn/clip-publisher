@@ -29,6 +29,8 @@ func TestDefaults(t *testing.T) {
 		MusicVolume:       DefaultMusicVolume,
 		MaxNewArtwork:     8,
 		ArtworkSelfReview: true,
+		Video3DRepo:       "/Users/x/Documents/Code/make-video-3d",
+		Video3DPython:     "/Users/x/Documents/Code/make-video-3d/.venv/bin/python",
 	}
 	if got != want {
 		t.Fatalf("got %+v\nwant %+v", got, want)

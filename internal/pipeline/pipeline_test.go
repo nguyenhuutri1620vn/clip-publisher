@@ -219,7 +219,7 @@ func (failClaude) Run(_ context.Context, c runner.Cmd, _ func(string)) (runner.R
 
 func TestDoctorReportsFailure(t *testing.T) {
 	checks := Doctor(context.Background(), st, failClaude{})
-	if len(checks) != 5 {
+	if len(checks) != 6 {
 		t.Fatalf("%d checks", len(checks))
 	}
 	for _, c := range checks {

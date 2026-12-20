@@ -50,6 +50,10 @@ export function CreateVideo(arg1, arg2, arg3) {
   return window['go']['main']['App']['CreateVideo'](arg1, arg2, arg3);
 }
 
+export function CreateVideo3D(arg1, arg2, arg3) {
+  return window['go']['main']['App']['CreateVideo3D'](arg1, arg2, arg3);
+}
+
 export function CreateVideos(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['CreateVideos'](arg1, arg2, arg3, arg4);
 }

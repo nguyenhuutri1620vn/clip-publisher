@@ -43,10 +43,16 @@ func titleHint(input string) string {
 
 // CreateFromText starts a new video from free-form text (PRD F3.1).
 func (s *Service) CreateFromText(input, voice, music string) (int64, error) {
-	return s.createFromText(input, voice, music, false)
+	return s.createFromText(input, voice, music, false, false)
 }
 
-func (s *Service) createFromText(input, voice, music string, autoRender bool) (int64, error) {
+// CreateFromText3D is CreateFromText for a 3D video: Claude writes a make-video-3d script
+// ("3d-1.0") and every later step (preview, render, remix) runs make-video-3d.
+func (s *Service) CreateFromText3D(input, voice, music string) (int64, error) {
+	return s.createFromText(input, voice, music, false, true)
+}
+
+func (s *Service) createFromText(input, voice, music string, autoRender, engine3D bool) (int64, error) {
 	if strings.TrimSpace(input) == "" {
 		return 0, errors.New("Hãy dán kịch bản trước")
 	}
@@ -71,13 +77,25 @@ func (s *Service) createFromText(input, voice, music string, autoRender bool) (i
 			return 0, err
 		}
 	}
-	s.runClaude(v.ID, "script", scriptgen.Request{Input: input}, store.StatusFailed)
+	s.runClaude(v.ID, "script", scriptgen.Request{Input: input, Engine3D: engine3D}, store.StatusFailed)
 	s.changed(v.ID)
 	return v.ID, nil
 }
 
-func (s *Service) generator() (*scriptgen.Generator, error) {
+func (s *Service) generator(engine3D bool) (*scriptgen.Generator, error) {
 	set := s.d.Settings()
+	if engine3D {
+		contract, err := scriptgen.LoadContract3D(set.Video3DRepo)
+		if err != nil {
+			return nil, err
+		}
+		examples, err := scriptgen.LoadExamples3D(set.Video3DRepo)
+		if err != nil {
+			return nil, err
+		}
+		return &scriptgen.Generator{Runner: s.d.Runner, Settings: set, Contract: contract, Examples: examples,
+			Timeout: s.d.ClaudeTimeout, MaxRepairs: maxRepairs}, nil
+	}
 	contract, err := scriptgen.LoadContract(set.VideoRepo)
 	if err != nil {
 		return nil, err
@@ -149,13 +167,18 @@ func (s *Service) claudeJob(ctx context.Context, videoID int64, kind string, req
 	if err != nil {
 		return err
 	}
-	gen, err := s.generator()
+	if req.Current != nil && pipeline.EngineOf(req.Current) == pipeline.Engine3D {
+		req.Engine3D = true // chat edits keep the engine of the current version
+	}
+	gen, err := s.generator(req.Engine3D)
 	if err != nil {
 		return err
 	}
 	gen.OnStart = onStart
 	dir := s.videoDir(v)
-	s.prepareArtwork(gen, &req, v, dir, onStart)
+	if !req.Engine3D { // 3D scripts have no artwork layers
+		s.prepareArtwork(gen, &req, v, dir, onStart)
+	}
 	var warns []string
 	out, err := gen.Generate(ctx, req, func(ctx context.Context, script []byte) ([]string, error) {
 		errs, w, err := s.validate(ctx, dir, script)

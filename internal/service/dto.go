@@ -149,4 +149,6 @@ type VideoDetail struct {
 	Posts       []PostDTO `json:"posts"`   // the posting pack, one entry per platform
 	CaptionMax  int       `json:"captionMax"`
 	CaptionTags []string  `json:"captionTags"`
+	// Engine is the renderer of the current version: "2d" (make-video-free) or "3d" (make-video-3d).
+	Engine string `json:"engine"`
 }

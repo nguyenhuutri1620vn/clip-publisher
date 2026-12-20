@@ -75,6 +75,31 @@ func LoadExamples(videoRepo string) ([]string, error) {
 	return out, nil
 }
 
+// LoadContract3D reads make-video-3d's script contract (docs/contract.md, the whole file).
+func LoadContract3D(repo string) (string, error) {
+	b, err := os.ReadFile(filepath.Join(repo, "docs", "contract.md"))
+	if err != nil {
+		return "", fmt.Errorf("không đọc được hợp đồng script 3D (make-video-3d/docs/contract.md): %w", err)
+	}
+	return string(b), nil
+}
+
+// LoadExamples3D returns make-video-3d's example scripts (examples/*/script.json).
+func LoadExamples3D(repo string) ([]string, error) {
+	paths, _ := filepath.Glob(filepath.Join(repo, "examples", "*", "script.json"))
+	sort.Strings(paths)
+	var out []string
+	for _, p := range paths {
+		if b, err := os.ReadFile(p); err == nil {
+			out = append(out, string(b))
+		}
+	}
+	if len(out) == 0 {
+		return nil, errors.New("không tìm thấy script mẫu trong make-video-3d/examples")
+	}
+	return out, nil
+}
+
 // LoadArtworkCatalog lists the theme's artwork library, one "name — title — description" per
 // line (read at run time; an empty library is "").
 func LoadArtworkCatalog(videoRepo string) (string, error) {

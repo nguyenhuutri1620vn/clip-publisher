@@ -10,7 +10,10 @@ Quy tắc làm việc cho Claude Code trong repo này. Đọc file này và `doc
 |---|---|---|---|
 | make-video-free (`history-shorts`) | `~/Documents/Code/make-video-free` | `script.json` → mp4 1080×1920 + `<tên>.report.json` | `.venv/bin/python -m history_shorts validate/render …`, pipeline `tools/make_video.py` (chạy với cwd = repo đó) |
 | make-voice-free | `~/Documents/Code/make-voice-free` | narration `.txt` → `.wav` | `.venv/bin/make-voice-free voice {text} {wav} --voice voices/<profile>.json --allow-noncommercial` (truyền qua `--voice-cmd` của make_video.py) |
+| make-video-3d (`scene3d`) | `~/Documents/Code/make-video-3d` | script `3d-1.0` → mp4 3D (camera bay trong cảnh sơn mài) + report; cùng hình dạng CLI với history-shorts | `.venv/bin/python -m scene3d validate/render/remix`, pipeline `tools/make_video.py` (cwd = repo đó). Hợp đồng: `docs/contract.md` |
 | Claude Code CLI | `claude` trên PATH | văn bản kịch bản → `script.json`, sửa script theo chat | `claude -p …` không tương tác, chỉ trả văn bản; app tự ghi file |
+
+Engine của một video do `schema_version` của phiên bản script quyết định (`pipeline.EngineOf`): `"3d-…"` → make-video-3d, còn lại → make-video-free. Không có cột engine trong database.
 
 Hợp đồng `script.json` (schema 2.4, layer catalog, vai nữ ancient_female và vai nam warrior_male, giới hạn voice 0.3–14 s / cảnh ≤ 15 s) nằm ở `make-video-free/docs/raw_requirement.md` mục 6 + Phụ lục A. Đó là nguồn sự thật, không chép cứng vào code.
 
