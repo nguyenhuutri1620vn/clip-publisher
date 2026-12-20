@@ -10,6 +10,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -343,13 +344,33 @@ func dropVoiceCache(voiceDir string) error {
 	return nil
 }
 
-// lastMeaningful prefers the last ERROR line, else the last line.
+var (
+	// make_video.py's wrapper line after a failed voice command; the reason is the ERROR line before it.
+	voiceFailedRe = regexp.MustCompile(`^ERROR voice command failed for (\S+) \(exit \d+\)$`)
+	// make-voice-free's duration check, e.g. "ERROR ket: voice is 15.22 s, outside 0.3-14.0 s; ...".
+	voiceLengthRe = regexp.MustCompile(`^ERROR (\S+): voice is ([\d.]+) s, outside ([\d.]+)-([\d.]+) s`)
+)
+
+// lastMeaningful prefers the last ERROR line, else the last line. When that line is make_video.py's
+// generic "voice command failed", the voice tool's own ERROR line before it is used instead, and a
+// voice that is too long is explained in Vietnamese.
 func lastMeaningful(out string) string {
 	tail := pipeline.Tail(out, 20)
 	for i := len(tail) - 1; i >= 0; i-- {
-		if strings.HasPrefix(strings.TrimSpace(tail[i]), "ERROR") {
-			return strings.TrimSpace(tail[i])
+		line := strings.TrimSpace(tail[i])
+		if !strings.HasPrefix(line, "ERROR") {
+			continue
 		}
+		if voiceFailedRe.MatchString(line) && i > 0 {
+			if prev := strings.TrimSpace(tail[i-1]); strings.HasPrefix(prev, "ERROR") {
+				line = prev
+			}
+		}
+		if m := voiceLengthRe.FindStringSubmatch(line); m != nil {
+			return fmt.Sprintf("Lời đọc cảnh %q dài %s s, vượt giới hạn %s–%s s. Rút gọn lời đọc cảnh này (hoặc tách thành 2 cảnh) rồi render lại.",
+				m[1], m[2], m[3], m[4])
+		}
+		return line
 	}
 	if len(tail) == 0 {
 		return "không có output"
