@@ -183,6 +183,8 @@ Rules:
   whom they address, and inscriptions (text on stele, flag, scroll) for names, following the CONTRACT. Vary the
   props from slide to slide: do not repeat steles or the same throne scene when another object tells it. Do not
   fill space with extra mountains, trees or clouds: the renderer adds scenery around the hero itself.
+- Keep the objects that tell the slide within about 5 m of the camera "target": the renderer brings the camera
+  in to frame that group, and paves a courtyard with a palace wall around court objects by itself.
 - Camera: a held three-quarter view ("move": "drift"); never zoom, pan or fly. Change "from" (±15–35), "distance"
   and "height" between slides for variety of composition, never the motion. Never use camera "keys".
 - Figures are generic roles with the channel's stylised face, never portraits; when "Hình ảnh" asks for a
