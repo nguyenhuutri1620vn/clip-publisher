@@ -176,14 +176,17 @@ Rules:
 - "Chữ trên hình" -> slide "title" (short) and "subtitle"; "Lời đọc" -> "narration" (Vietnamese, max 600 chars).
 - The picture must say what the narration says: for each slide, decide who or what the narration is about and
   what happens, then build that as the hero near the camera target, with two to five supporting props that tell
-  the action (a king on a throne between rows of officials, an envoy on a boat, a scholar at a desk, two steles
-  with the old and the new name). Use the generic lacquer figures (king, official, envoy, soldier, scholar) for
-  people and inscriptions (text on stele, flag, scroll) for names, following the CONTRACT. Do not fill space with
-  extra mountains, trees or clouds: the renderer adds scenery around the hero itself.
+  the action (a seated king on a throne between rows of bowing officials, a kneeling envoy before a gate, a
+  seated scholar at a desk, a rallying general before his soldiers, two steles with the old and the new name).
+  Use the figures (king, official, envoy, scholar, soldier, general, heroine, rower) with a "pose" that shows the
+  action (standing, rally, bow, kneeling, seated), "side": "northern" for northern armies, and "facing" toward
+  whom they address, and inscriptions (text on stele, flag, scroll) for names, following the CONTRACT. Vary the
+  props from slide to slide: do not repeat steles or the same throne scene when another object tells it. Do not
+  fill space with extra mountains, trees or clouds: the renderer adds scenery around the hero itself.
 - Camera: a held three-quarter view ("move": "drift"); never zoom, pan or fly. Change "from" (±15–35), "distance"
   and "height" between slides for variety of composition, never the motion. Never use camera "keys".
-- Figures are generic roles with blank faces, never portraits; when "Hình ảnh" asks for a specific likeness, use a
-  generic figure and say so in notes.slides.<id>.note.
+- Figures are generic roles with the channel's stylised face, never portraits; when "Hình ảnh" asks for a
+  specific likeness, use a generic figure and say so in notes.slides.<id>.note. Never set "rot" on figures.
 - "Thời gian" goes ONLY into notes.slides.<id>.time_hint (verbatim, e.g. "0:04 – 0:12"); never into the script.
 - Each slide "id" is a Vietnamese slug without diacritics matching ^[a-z0-9][a-z0-9_-]{0,31}$, unique.
 - Never write narration words in ALL CAPITALS (the voice engine reads them as English); capitals are fine in "title".
