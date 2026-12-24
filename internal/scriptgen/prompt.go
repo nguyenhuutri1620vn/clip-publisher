@@ -180,7 +180,7 @@ Rules:
   seated scholar at a desk, a rallying general before his soldiers, two steles with the old and the new name).
   Use the figures (king, official, envoy, scholar, soldier, general, heroine, rower) with a "pose" that shows the
   action (standing, rally, bow, kneeling, seated), "side": "northern" for northern armies, and "facing" toward
-  whom they address, and inscriptions (text on stele, flag, scroll) for names, following the CONTRACT. Vary the
+  whom they address, and inscriptions (text on stele or flag; never a scroll) for names, following the CONTRACT. Vary the
   props from slide to slide: do not repeat steles or the same throne scene when another object tells it. Do not
   fill space with extra mountains, trees or clouds: the renderer adds scenery around the hero itself.
 - Keep the objects that tell the slide within about 4 m of the camera "target", and people within about 2.5 m
