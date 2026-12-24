@@ -187,6 +187,9 @@ Rules:
   across the frame: the renderer brings the camera in to frame that group (people are never cut by the frame
   edge, so a wide line of people holds the camera back), sets every piece on a lacquered stand, and paves a
   courtyard with a palace wall around court objects by itself. Do not add near-ground or foreground props.
+- A king with his court never meets outdoors: put a "throne" in the slide and the renderer builds the throne
+  hall around it (walls, columns, screen, carpet); a "desk" without buildings becomes a study. Place the
+  officials in two short facing rows before the throne. People in the open get a house behind them.
 - Camera: a held three-quarter view ("move": "drift"); never zoom, pan or fly. Change "from" (±15–35), "distance"
   and "height" between slides for variety of composition, never the motion. Never use camera "keys".
 - Figures are generic roles with the channel's stylised face, never portraits; when "Hình ảnh" asks for a
