@@ -22,6 +22,7 @@ type Candidate struct {
 	Title      string
 	ScriptPath string
 	Duration   float64
+	ArtworkDir string // final/<name>/artwork when the script brought its own drawings
 }
 
 // FinalDir is where make-video-free publishes finished videos.
@@ -76,6 +77,9 @@ func Scan(videoRepo string) ([]Candidate, error) {
 		}
 		if c.Title == "" {
 			c.Title = filepath.Base(dir)
+		}
+		if st, err := os.Stat(filepath.Join(dir, "artwork")); err == nil && st.IsDir() {
+			c.ArtworkDir = filepath.Join(dir, "artwork")
 		}
 		found = append(found, withTime{c, st.ModTime().UnixNano()})
 	}

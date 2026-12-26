@@ -1,12 +1,15 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
+	"clip-publisher/internal/artgen"
 	"clip-publisher/internal/library"
 	"clip-publisher/internal/scriptmodel"
 	"clip-publisher/internal/store"
@@ -96,7 +99,7 @@ func (s *Service) hideNonFinal(inFinal map[string]bool) error {
 }
 
 func (s *Service) addFinal(c library.Candidate) error {
-	slug, _, err := s.d.WS.NewVideoDir(c.Title)
+	slug, dir, err := s.d.WS.NewVideoDir(c.Title)
 	if err != nil {
 		return err
 	}
@@ -109,8 +112,12 @@ func (s *Service) addFinal(c library.Candidate) error {
 	if c.ScriptPath != "" {
 		b, err := os.ReadFile(c.ScriptPath)
 		if err == nil {
-			err = s.saveVersion(&v, b, scriptmodel.Notes{Slides: map[string]scriptmodel.SlideNote{}}, "import",
-				"Import từ final", nil)
+			kept, cerr := copyFinalArtwork(c.ArtworkDir, artworkDir(dir))
+			err = cerr
+			if err == nil {
+				err = s.saveVersion(&v, b, scriptmodel.Notes{Slides: map[string]scriptmodel.SlideNote{}}, "import",
+					"Import từ final"+keptSuffix(kept), nil)
+			}
 		}
 		if err != nil {
 			v.Editable = false
@@ -152,8 +159,12 @@ func (s *Service) refreshFromFinal(v store.Video, c library.Candidate) error {
 	if cur, _, _, err := s.current(v); err == nil && string(cur) == string(b) {
 		return nil
 	}
+	kept, err := copyFinalArtwork(c.ArtworkDir, artworkDir(s.videoDir(v)))
+	if err != nil {
+		return err
+	}
 	notes := scriptmodel.Notes{Slides: map[string]scriptmodel.SlideNote{}}
-	if err := s.saveVersion(&v, b, notes, "import", "Cập nhật từ final", nil); err != nil {
+	if err := s.saveVersion(&v, b, notes, "import", "Cập nhật từ final"+keptSuffix(kept), nil); err != nil {
 		return err
 	}
 	if err := s.addFinalRender(v.ID, v.CurrentVersion, c); err != nil {
@@ -263,4 +274,49 @@ func (s *Service) ThumbPath(ctx context.Context, videoID int64) (string, error) 
 		}
 	}
 	return "", store.ErrNotFound
+}
+
+// copyFinalArtwork copies a final's own drawings (valid names only) into the video's artwork
+// folder, reading the sibling repo only. A file already there with other bytes is never
+// overwritten; its name is returned.
+func copyFinalArtwork(from, to string) (kept []string, err error) {
+	if from == "" {
+		return nil, nil
+	}
+	entries, err := os.ReadDir(from)
+	if err != nil {
+		return nil, nil // the folder went away: nothing to bring
+	}
+	for _, e := range entries {
+		name, ok := strings.CutSuffix(e.Name(), ".json")
+		if e.IsDir() || !ok || !artgen.ValidName(name) {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(from, e.Name()))
+		if err != nil {
+			continue
+		}
+		target := filepath.Join(to, e.Name())
+		if have, err := os.ReadFile(target); err == nil {
+			if !bytes.Equal(have, b) {
+				kept = append(kept, name)
+			}
+			continue
+		}
+		if err := os.MkdirAll(to, 0o755); err != nil {
+			return kept, err
+		}
+		if err := workspace.WriteFileAtomic(target, b); err != nil {
+			return kept, err
+		}
+	}
+	return kept, nil
+}
+
+func keptSuffix(kept []string) string {
+	out := ""
+	for _, n := range kept {
+		out += " (hình " + n + " khác bản đã có, giữ bản cũ)"
+	}
+	return out
 }

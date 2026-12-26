@@ -56,7 +56,7 @@ func Handler(r Resolver) http.Handler {
 			http.NotFound(w, req)
 			return
 		}
-		serveFile(w, req, file)
+		ServeFile(w, req, file)
 	})
 }
 
@@ -78,7 +78,8 @@ func resolveInside(r Resolver, videoID int64, escaped string) (string, error) {
 	return full, nil
 }
 
-func serveFile(w http.ResponseWriter, req *http.Request, path string) {
+// ServeFile streams a local file with Range support and its MIME type.
+func ServeFile(w http.ResponseWriter, req *http.Request, path string) {
 	f, err := os.Open(path)
 	if err != nil {
 		http.NotFound(w, req)

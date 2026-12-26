@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"clip-publisher/internal/pipeline"
 	"clip-publisher/internal/scriptgen"
 	"clip-publisher/internal/scriptmodel"
 	"clip-publisher/internal/store"
@@ -42,6 +43,10 @@ func titleHint(input string) string {
 
 // CreateFromText starts a new video from free-form text (PRD F3.1).
 func (s *Service) CreateFromText(input, voice, music string) (int64, error) {
+	return s.createFromText(input, voice, music, false)
+}
+
+func (s *Service) createFromText(input, voice, music string, autoRender bool) (int64, error) {
 	if strings.TrimSpace(input) == "" {
 		return 0, errors.New("Hãy dán kịch bản trước")
 	}
@@ -61,6 +66,11 @@ func (s *Service) CreateFromText(input, voice, music string) (int64, error) {
 	if err := s.d.Store.CreateVideo(&v); err != nil {
 		return 0, err
 	}
+	if autoRender {
+		if err := s.d.Store.SetAutoRender(v.ID, true); err != nil {
+			return 0, err
+		}
+	}
 	s.runClaude(v.ID, "script", scriptgen.Request{Input: input}, store.StatusFailed)
 	s.changed(v.ID)
 	return v.ID, nil
@@ -76,21 +86,38 @@ func (s *Service) generator() (*scriptgen.Generator, error) {
 	if err != nil {
 		return nil, err
 	}
+	catalog, _ := scriptgen.LoadArtworkCatalog(set.VideoRepo) // no library: no catalog, nothing to draw from
+	limit := set.MaxNewArtwork
+	if limit > 0 && catalog != "" && !pipeline.ArtworkDirSupported(context.Background(), set, s.d.Runner) {
+		limit = 0 // make-video-free cannot load a video's own drawings yet: catalog only
+	}
 	return &scriptgen.Generator{Runner: s.d.Runner, Settings: set, Contract: contract, Examples: examples,
-		Timeout: s.d.ClaudeTimeout, MaxRepairs: maxRepairs}, nil
+		Timeout: s.d.ClaudeTimeout, MaxRepairs: maxRepairs, Catalog: catalog, ArtworkLimit: limit}, nil
 }
 
-var stepLabel = map[string]string{"script": "Tạo script", "chat": "Sửa bằng Claude"}
+var stepLabel = map[string]string{"script": "Tạo script", "chat": "Sửa bằng Claude", "artwork": "Vẽ lại hình"}
 
 // runClaude queues a Claude job; onCancel is the status the video returns to when canceled.
 func (s *Service) runClaude(videoID int64, kind string, req scriptgen.Request, onCancel store.Status) {
 	job := store.Job{VideoID: videoID, Kind: kind, State: "QUEUED"}
 	_ = s.d.Store.AddJob(&job)
 	s.claudeQ.Enqueue(claudeKey(videoID), func(ctx context.Context) error {
+		defer s.awake.hold()()
 		_ = s.d.Store.SetJobState(job.ID, "RUNNING", "")
 		s.setProgress(videoID, &ProgressDTO{VideoID: videoID, Kind: kind, StartedAt: time.Now()})
 		defer s.clearProgress(videoID)
+		start := time.Now()
 		err := s.claudeJob(ctx, videoID, kind, req, s.recordPID(job.ID))
+		defer func() {
+			state, msg := "DONE", ""
+			switch {
+			case ctx.Err() != nil:
+				state = "CANCELED"
+			case err != nil:
+				state, msg = "FAILED", err.Error()
+			}
+			s.logJob(videoID, kind, state, time.Since(start).Seconds(), msg)
+		}()
 		switch {
 		case ctx.Err() != nil:
 			_ = s.d.Store.SetJobState(job.ID, "CANCELED", "")
@@ -110,6 +137,9 @@ func (s *Service) runClaude(videoID int64, kind string, req scriptgen.Request, o
 			_ = s.d.Store.SetJobState(job.ID, "DONE", "")
 		}
 		s.changed(videoID)
+		if err == nil && ctx.Err() == nil && kind == "script" {
+			s.autoRenderAfterScript(videoID)
+		}
 		return err
 	})
 }
@@ -125,6 +155,7 @@ func (s *Service) claudeJob(ctx context.Context, videoID int64, kind string, req
 	}
 	gen.OnStart = onStart
 	dir := s.videoDir(v)
+	s.prepareArtwork(gen, &req, v, dir, onStart)
 	var warns []string
 	out, err := gen.Generate(ctx, req, func(ctx context.Context, script []byte) ([]string, error) {
 		errs, w, err := s.validate(ctx, dir, script)

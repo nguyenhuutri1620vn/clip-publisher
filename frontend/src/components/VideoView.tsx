@@ -6,10 +6,14 @@ import RenderProgress from './RenderProgress';
 import ScriptReview from './ScriptReview';
 import ChatPanel from './ChatPanel';
 import VersionBar from './VersionBar';
+import CaptionBox from './CaptionBox';
+import PostingPanel from './PostingPanel';
 
 type Tab = 'script' | 'chat' | 'versions';
 
-export default function VideoView({id, onGone, onDelete}: {id: number; onGone: () => void; onDelete: () => void}) {
+export default function VideoView({id, onGone, onDelete, chatRequest = 0}: {
+  id: number; onGone: () => void; onDelete: () => void; chatRequest?: number;
+}) {
   const [d, setD] = useState<VideoDetail | null>(null);
   const [progress, setProgress] = useState<ProgressDTO | null>(null);
   const [log, setLog] = useState<string[]>([]);
@@ -17,6 +21,7 @@ export default function VideoView({id, onGone, onDelete}: {id: number; onGone: (
   const [err, setErr] = useState('');
   const [menu, setMenu] = useState(false);
   const [currentSlide, setCurrentSlide] = useState<string | null>(null);
+  const [tracks, setTracks] = useState<string[]>([]);
   const seekRef = useRef<(sec: number) => void>(() => {});
 
   const load = useCallback(() => {
@@ -26,6 +31,17 @@ export default function VideoView({id, onGone, onDelete}: {id: number; onGone: (
       if (v.logTail?.length) setLog(v.logTail);
     }).catch(e => setErr(errText(e)));
   }, [id]);
+
+  // The review queue asks for the chat (key R): open it and put the cursor in the message box.
+  useEffect(() => {
+    if (chatRequest === 0) return;
+    setTab('chat');
+    window.setTimeout(() => document.querySelector<HTMLTextAreaElement>('.chat-input textarea')?.focus(), 50);
+  }, [chatRequest]);
+
+  useEffect(() => {
+    api.ListMusic().then(m => setTracks(m ?? [])).catch(() => setTracks([]));
+  }, []);
 
   useEffect(() => {
     load();
@@ -41,8 +57,9 @@ export default function VideoView({id, onGone, onDelete}: {id: number; onGone: (
 
   const v = d.video;
   const act = (p: Promise<unknown>) => p.then(() => setErr('')).catch(e => setErr(errText(e)));
-  const busy = v.status === 'RENDERING' || v.status === 'GENERATING_SCRIPT';
-  const doneRenders = d.renders.filter(r => r.kind === 'render' && r.state === 'DONE');
+  const writing = v.status === 'GENERATING_SCRIPT' || v.status === 'DRAWING_ARTWORK';
+  const busy = v.status === 'RENDERING' || writing;
+  const doneRenders = d.renders.filter(r => r.kind === 'render' && r.state === 'DONE' && !r.missing);
 
   return (
     <>
@@ -53,12 +70,32 @@ export default function VideoView({id, onGone, onDelete}: {id: number; onGone: (
             <StatusBadge status={v.status} queuePos={v.queuePos}/>
             {d.currentVersion > 0 && <span>Script v{d.currentVersion}</span>}
             {d.voice && <span>Giọng {d.voice}</span>}
-            <span>{d.music ? `Nhạc ${d.music}` : 'Không nhạc'}</span>
+            {v.editable ? (
+              <label title="Nhạc nền dùng cho lần render tiếp theo; các bản render cũ giữ nguyên">
+                Nhạc{' '}
+                <select value={d.music} disabled={busy}
+                        onChange={e => act(api.SetMusic(id, e.target.value))}>
+                  <option value="">Không nhạc</option>
+                  {d.music && !tracks.includes(d.music) && <option value={d.music}>{d.music}</option>}
+                  {tracks.map(m => <option key={m} value={m}>{m}</option>)}
+                </select>
+              </label>
+            ) : (
+              <span>{d.music ? `Nhạc ${d.music}` : 'Không nhạc'}</span>
+            )}
             {!v.editable && <span className="tag">Chỉ xem</span>}
+            {v.cleaned && <span className="tag">Đã dọn</span>}
+            {v.approved && <span className="tag ok">Đã duyệt</span>}
           </div>
         </div>
         <div className="actions">
           {busy && <button onClick={() => act(api.Cancel(id))}>Huỷ</button>}
+          {v.editable && v.status === 'READY' && (
+            <button onClick={() => act(api.SetApproved(id, !v.approved))}
+                    title={v.approved ? 'Bỏ đánh dấu đã duyệt' : 'Đánh dấu video này đã xem và ưng'}>
+              {v.approved ? 'Bỏ duyệt' : 'Duyệt video'}
+            </button>
+          )}
           <button className="danger" onClick={onDelete} disabled={busy} title="Chuyển vào Thùng rác (⌘⌫)">Xoá</button>
           <div className="menu">
             <button onClick={() => setMenu(m => !m)} aria-expanded={menu}>Thêm</button>
@@ -81,12 +118,14 @@ export default function VideoView({id, onGone, onDelete}: {id: number; onGone: (
               <div style={{marginTop: 8}}><button onClick={() => act(api.Retry(id))}>Thử lại</button></div>
             </div>
           )}
-          {v.status === 'GENERATING_SCRIPT' && <RenderProgress kind="claude" progress={progress} log={[]}/>}
+          {writing && <RenderProgress kind="claude" progress={progress} log={[]} detail={v.status === 'DRAWING_ARTWORK' ? v.statusDetail || 'Đang vẽ hình' : ''}/>}
           {v.status === 'RENDERING' && <RenderProgress kind="render" progress={progress} log={log}/>}
-          {v.status !== 'RENDERING' && v.status !== 'GENERATING_SCRIPT' && (
-            <Player renders={doneRenders} slides={d.slides} currentVersion={d.currentVersion} poster={v.thumbUrl}
+          {v.status !== 'RENDERING' && !writing && (
+            <Player renders={doneRenders} slides={d.slides} currentVersion={d.currentVersion} poster={v.thumbUrl} cleaned={v.cleaned}
                     onSlide={setCurrentSlide} seekRef={seekRef}/>
           )}
+          {v.editable && d.currentVersion > 0 && v.status !== 'RENDERING' && !writing && <CaptionBox d={d}/>}
+          {v.status === 'READY' && doneRenders.length > 0 && <PostingPanel d={d}/>}
           {v.status === 'FAILED' && log.length > 0 && (
             <details>
               <summary className="dim small">Log lần chạy cuối</summary>
