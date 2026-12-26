@@ -180,11 +180,16 @@ Rules:
   seated scholar at a desk, a rallying general before his soldiers, two steles with the old and the new name).
   Use the figures (king, official, envoy, scholar, soldier, general, heroine, rower) with a "pose" that shows the
   action (standing, rally, bow, kneeling, seated), "side": "northern" for northern armies, and "facing" toward
-  whom they address, and inscriptions (text on stele, flag, scroll) for names, following the CONTRACT. Vary the
+  whom they address, and inscriptions (text on stele or flag; never a scroll) for names, following the CONTRACT. Vary the
   props from slide to slide: do not repeat steles or the same throne scene when another object tells it. Do not
   fill space with extra mountains, trees or clouds: the renderer adds scenery around the hero itself.
-- Keep the objects that tell the slide within about 5 m of the camera "target": the renderer brings the camera
-  in to frame that group, and paves a courtyard with a palace wall around court objects by itself.
+- Keep the objects that tell the slide within about 4 m of the camera "target", and people within about 2.5 m
+  across the frame: the renderer brings the camera in to frame that group (people are never cut by the frame
+  edge, so a wide line of people holds the camera back), sets every piece on a lacquered stand, and paves a
+  courtyard with a palace wall around court objects by itself. Do not add near-ground or foreground props.
+- A king with his court never meets outdoors: put a "throne" in the slide and the renderer builds the throne
+  hall around it (walls, columns, screen, carpet); a "desk" without buildings becomes a study. Place the
+  officials in two short facing rows before the throne. People in the open get a house behind them.
 - Camera: a held three-quarter view ("move": "drift"); never zoom, pan or fly. Change "from" (±15–35), "distance"
   and "height" between slides for variety of composition, never the motion. Never use camera "keys".
 - Figures are generic roles with the channel's stylised face, never portraits; when "Hình ảnh" asks for a
