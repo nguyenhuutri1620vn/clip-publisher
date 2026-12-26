@@ -3,10 +3,13 @@ import {api, Check, errText, fmtBytes, Settings as S} from '../api';
 import {service} from '../../wailsjs/go/models';
 import {config} from '../../wailsjs/go/models';
 import PreviewButton from './PreviewButton';
+import SocialAccounts from './SocialAccounts';
 
 const fields: {key: keyof S; label: string; hint?: string; readOnly?: boolean}[] = [
   {key: 'video_repo', label: 'Thư mục make-video-free'},
   {key: 'video_python', label: 'Python của make-video-free', hint: 'Thường là <thư mục>/.venv/bin/python'},
+  {key: 'video3d_repo', label: 'Thư mục make-video-3d', hint: 'Renderer của video 3D'},
+  {key: 'video3d_python', label: 'Python của make-video-3d', hint: 'Thường là <thư mục>/.venv/bin/python'},
   {key: 'voice_repo', label: 'Thư mục make-voice-free'},
   {key: 'voice_bin', label: 'Lệnh make-voice-free', hint: 'Thường là <thư mục>/.venv/bin/make-voice-free'},
   {key: 'claude_bin', label: 'Lệnh Claude Code'},
@@ -164,6 +167,8 @@ export default function Settings() {
             <span className="hint small dim">Mỗi hình tốn thêm một lần gọi Claude để sửa chỗ chưa rõ.</span>
           </label>
         </div>
+
+        <SocialAccounts/>
 
         <div className="toolbar">
           <button onClick={doctor} disabled={checking}>{checking ? 'Đang kiểm tra…' : 'Kiểm tra công cụ'}</button>

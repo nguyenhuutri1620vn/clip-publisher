@@ -104,9 +104,13 @@ func (s *Service) Detail(videoID int64) (VideoDetail, error) {
 		}
 	}
 
+	d.Engine = string(pipeline.Engine2D)
 	_, sc, notes, err := s.current(v)
 	if err != nil || sc == nil {
 		return d, nil
+	}
+	if pipeline.Is3DVersion(sc.SchemaVersion) {
+		d.Engine = string(pipeline.Engine3D)
 	}
 	shotIDs := map[string]bool{}
 	for _, sh := range sc.Shots {

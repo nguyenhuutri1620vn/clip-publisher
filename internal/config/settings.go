@@ -35,6 +35,9 @@ type Settings struct {
 	MaxNewArtwork int `json:"max_new_artwork"`
 	// ArtworkSelfReview lets Claude look at each drawing's preview once and fix it.
 	ArtworkSelfReview bool `json:"artwork_self_review"`
+	// Video3DRepo / Video3DPython locate make-video-3d, the renderer of "3d-…" scripts.
+	Video3DRepo   string `json:"video3d_repo"`
+	Video3DPython string `json:"video3d_python"`
 }
 
 // DefaultCleanupDays is the cleanup age used when none is saved.
@@ -67,6 +70,7 @@ func Defaults(home string, lookPath func(string) (string, error)) Settings {
 	code := filepath.Join(home, "Documents", "Code")
 	video := filepath.Join(code, "make-video-free")
 	voice := filepath.Join(code, "make-voice-free")
+	video3d := filepath.Join(code, "make-video-3d")
 	claude := FindClaude(home, lookPath)
 	return Settings{
 		VideoRepo:         video,
@@ -81,6 +85,8 @@ func Defaults(home string, lookPath func(string) (string, error)) Settings {
 		MusicVolume:       DefaultMusicVolume,
 		MaxNewArtwork:     DefaultMaxNewArtwork,
 		ArtworkSelfReview: true,
+		Video3DRepo:       video3d,
+		Video3DPython:     filepath.Join(video3d, ".venv", "bin", "python"),
 	}
 }
 
@@ -128,6 +134,8 @@ func Load(st *store.Store, defaults Settings) (Settings, error) {
 	pick(&out.VoiceRepo, saved.VoiceRepo)
 	pick(&out.VideoPython, saved.VideoPython)
 	pick(&out.VoiceBin, saved.VoiceBin)
+	pick(&out.Video3DRepo, saved.Video3DRepo)
+	pick(&out.Video3DPython, saved.Video3DPython)
 	if saved.ClaudeBin != "claude" { // a bare name cannot be resolved under Finder's PATH
 		pick(&out.ClaudeBin, saved.ClaudeBin)
 	}

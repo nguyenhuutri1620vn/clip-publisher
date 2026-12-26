@@ -20,7 +20,7 @@ const (
 	StepRender   Step = "render"
 )
 
-// Progress follows make_video.py through the "$ <command>" lines it prints before each step.
+// Progress follows make_video.py (either engine) through the "$ <command>" lines it prints before each step.
 type Progress struct {
 	Step      Step   `json:"step"`
 	VoiceDone int    `json:"voiceDone"`
@@ -33,13 +33,13 @@ func (p *Progress) Feed(line string) bool {
 		return false
 	}
 	switch {
-	case strings.Contains(line, "history_shorts validate"):
+	case strings.Contains(line, "history_shorts validate"), strings.Contains(line, "scene3d validate"):
 		p.Step = StepValidate
 	case strings.Contains(line, "export-narration"):
 		p.Step = StepExport
 	case strings.Contains(line, "audio-manifest"):
 		p.Step = StepAudio
-	case strings.Contains(line, "history_shorts render"):
+	case strings.Contains(line, "history_shorts render"), strings.Contains(line, "scene3d render"):
 		p.Step = StepRender
 	default:
 		p.Step = StepVoice

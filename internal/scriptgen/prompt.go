@@ -22,6 +22,9 @@ type Request struct {
 	Catalog      string // theme artwork, one "name — title — description" per line
 	ArtworkLimit int    // most new drawings Claude may ask for
 	Drawn        string // artwork already drawn for this video (edits), one per line
+
+	// Engine3D asks for a make-video-3d script (schema "3d-1.0") instead of a history-shorts one.
+	Engine3D bool
 }
 
 const maxChat = 10
@@ -50,6 +53,10 @@ Rules:
     exactly one of: "to" {x, y, rotate, scale, opacity, mirror} (camera: x, y = view centre, scale = zoom 0.25–8),
     "action" (character: rally, bow, kneel, sit, stand_up, raise_flag, look), "walk_to" [x, y] with "for" > 0
     (character), or "follow": "<actor id>" (camera only). Never two moves of one actor on the same property at once.
+  - A slide lasts exactly as long as its narration is spoken, and a move that runs past its slide's end still runs
+    into the next slide of the shot. Estimate the spoken time as about 4 Vietnamese words per second plus every
+    [pause]; keep "at" + "for" of each move at most that estimate minus 0.5 s (a 13-word line with one 300 ms pause
+    is about 3.6 s: "for" at most 3). Never give every slide the same "for" without checking its narration.
   - Shot "transition": "cut", "dissolve", {"kind": "match", "from": "<actor of previous shot>", "to": "<actor of this shot>"}
     or {"kind": "follow", "direction": "left|right|up|down"}. Transitions never add time.
   - A slide without "shot" is its own one-slide shot with its own "scene" (and "transition": "cut" or "dissolve" only).
@@ -117,6 +124,23 @@ canvas y p at screen y 720 + s*(p - c), which must stay at least 320 for the hea
 the camera "y" to the figure's head or chest, zoom in less, or make the figure shorter (height about 600 or less
 for a baseline near 1100). Change only the camera moves and figures named in the errors.`
 
+// overlapFixHints explain the cross-slide overlap rule (make-video-free timeline check, ruling R6).
+const overlapFixHints = `Two moves of one actor on the same property overlap in time because the EARLIER slide's move runs past the end of
+that slide: a slide lasts only as long as its narration is spoken (about 4 Vietnamese words per second plus every
+[pause]), so a long "for" on a short line spills into the next slide. The error gives both start times in seconds
+from the video start; their difference is how long the earlier slide really lasts. Fix it on the earlier slide:
+make its "at" + "for" at least 0.5 s shorter than that difference. Do not lengthen the narration and do not touch
+the later slide's move. Change only the moves named in the errors.`
+
+func hasOverlapError(errs []string) bool {
+	for _, e := range errs {
+		if strings.Contains(e, " overlap on ") && strings.Contains(e, "moves of ") {
+			return true
+		}
+	}
+	return false
+}
+
 func hasHeadError(errs []string) bool {
 	for _, e := range errs {
 		if strings.Contains(e, "has its head cut off") {
@@ -138,13 +162,61 @@ func hasActorError(errs []string) bool {
 const fixRules = `The previous script failed validation with the VALIDATOR ERRORS below. Fix exactly these errors, change nothing else.`
 
 // BuildPrompt assembles the full prompt sent on stdin.
+// rules3D replace rules for 3D scripts: the CONTRACT is make-video-3d's docs/contract.md.
+const rules3D = `You write script.json files for "make-video-3d" (scene3d), a CLI that renders 1080x1920 Vietnamese-history
+short videos as 3D scenes in a lacquer-painting style: a camera moves through objects standing on a ground plane.
+The owner writes scenes in Vietnamese like:
+  CẢNH n / Thời gian / Hình ảnh / Chữ trên hình / Lời đọc
+
+Reply with ONE JSON object and nothing else (no prose, no code fences):
+{"script": <the complete script.json>, "notes": {"slides": {"<slide id>": {"note": "...", "time_hint": "..."}}}, "summary": "<one short Vietnamese sentence describing what you did or changed>", "new_artwork": []}
+
+Rules:
+- "schema_version": "3d-1.0". Follow the CONTRACT exactly; use only object types, camera moves, worlds and fields it defines.
+- "Chữ trên hình" -> slide "title" (short) and "subtitle"; "Lời đọc" -> "narration" (Vietnamese, max 600 chars).
+- The picture must say what the narration says: for each slide, decide who or what the narration is about and
+  what happens, then build that as the hero near the camera target, with two to five supporting props that tell
+  the action (a seated king on a throne between rows of bowing officials, a kneeling envoy before a gate, a
+  seated scholar at a desk, a rallying general before his soldiers, two steles with the old and the new name).
+  Use the figures (king, official, envoy, scholar, soldier, general, heroine, rower) with a "pose" that shows the
+  action (standing, rally, bow, kneeling, seated), "side": "northern" for northern armies, and "facing" toward
+  whom they address, and inscriptions (text on stele or flag; never a scroll) for names, following the CONTRACT. Vary the
+  props from slide to slide: do not repeat steles or the same throne scene when another object tells it. Do not
+  fill space with extra mountains, trees or clouds: the renderer adds scenery around the hero itself.
+- Keep the objects that tell the slide within about 4 m of the camera "target", and people within about 2.5 m
+  across the frame: the renderer brings the camera in to frame that group (people are never cut by the frame
+  edge, so a wide line of people holds the camera back), sets every piece on a lacquered stand, and paves a
+  courtyard with a palace wall around court objects by itself. Do not add near-ground or foreground props.
+- A king with his court never meets outdoors: put a "throne" in the slide and the renderer builds the throne
+  hall around it (walls, columns, screen, carpet); a "desk" without buildings becomes a study. Place the
+  officials in two short facing rows before the throne. People in the open get a house behind them.
+- Camera: a held three-quarter view ("move": "drift"); never zoom, pan or fly. Change "from" (±15–35), "distance"
+  and "height" between slides for variety of composition, never the motion. Never use camera "keys".
+- Figures are generic roles with the channel's stylised face, never portraits; when "Hình ảnh" asks for a
+  specific likeness, use a generic figure and say so in notes.slides.<id>.note. Never set "rot" on figures.
+- "Thời gian" goes ONLY into notes.slides.<id>.time_hint (verbatim, e.g. "0:04 – 0:12"); never into the script.
+- Each slide "id" is a Vietnamese slug without diacritics matching ^[a-z0-9][a-z0-9_-]{0,31}$, unique.
+- Never write narration words in ALL CAPITALS (the voice engine reads them as English); capitals are fine in "title".
+- A narration must be speakable in 0.3–14 seconds (about 40 syllables max); a slide lasts at most 15 s. Split long scenes.
+- Legendary or unverified statements get "claim": true. Fill "sources" with real citations you are confident exist.
+  Append "[CẦN KIỂM TRA: <what to verify>]" to every source or detail (numbers, years, pages) you are not certain of.
+  Never remove an existing "[CẦN KIỂM TRA" marker or "claim" flag.
+- When "Hình ảnh" asks for a real photo, a specific artifact or a person's likeness, use the closest objects and say so
+  in notes.slides.<id>.note, including the words "cần ảnh thật" when a real photo is wanted. AI images are never evidence.
+- "new_artwork" is always [].
+- Write notes and summary in Vietnamese.`
+
 func BuildPrompt(contract string, examples []string, r Request) string {
 	var b strings.Builder
 	w := func(title, body string) {
 		b.WriteString("\n\n===== " + title + " =====\n")
 		b.WriteString(strings.TrimSpace(body))
 	}
-	b.WriteString(rules)
+	if r.Engine3D {
+		b.WriteString(rules3D)
+	} else {
+		b.WriteString(rules)
+	}
 	if r.Current != nil {
 		b.WriteString("\n\n" + editRules)
 	}
@@ -152,7 +224,7 @@ func BuildPrompt(contract string, examples []string, r Request) string {
 		b.WriteString("\n\n" + fixRules)
 	}
 	w("CONTRACT", contract)
-	if r.Catalog != "" {
+	if r.Catalog != "" && !r.Engine3D {
 		w("ARTWORK CATALOG", artworkRules(r.ArtworkLimit)+"\n\n"+r.Catalog)
 	}
 	if r.Drawn != "" {
@@ -186,6 +258,9 @@ func BuildPrompt(contract string, examples []string, r Request) string {
 		}
 		if hasHeadError(r.Errors) {
 			w("HOW TO FIX CUT-OFF HEADS", headFixHints)
+		}
+		if hasOverlapError(r.Errors) {
+			w("HOW TO FIX OVERLAPPING MOVES", overlapFixHints)
 		}
 	}
 	if r.Input != "" {

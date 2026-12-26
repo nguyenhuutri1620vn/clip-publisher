@@ -367,3 +367,17 @@ func TestPromptKeepsHeadsInThePicture(t *testing.T) {
 		t.Fatal("no hint for a cut-off head")
 	}
 }
+
+func TestPromptKeepsMovesInsideTheirSlide(t *testing.T) {
+	p := BuildPrompt("C", nil, Request{Input: "x"})
+	if !strings.Contains(p, "4 Vietnamese words per second") {
+		t.Fatal("no rule bounding a move to its slide's spoken time")
+	}
+	overlap := `ERROR script.json › slides[7].moves[0]: moves of "camera" in shot "tet-som" overlap on scale: starts at 39.6s and 43.2s`
+	if p := BuildPrompt("C", nil, Request{Input: "x", Errors: []string{overlap}}); !strings.Contains(p, "HOW TO FIX OVERLAPPING MOVES") {
+		t.Fatal("no hint for overlapping moves")
+	}
+	if p := BuildPrompt("C", nil, Request{Input: "x", Errors: []string{"ERROR script.json › slides[0].title: too long"}}); strings.Contains(p, "HOW TO FIX OVERLAPPING") {
+		t.Fatal("hint for an unrelated error")
+	}
+}

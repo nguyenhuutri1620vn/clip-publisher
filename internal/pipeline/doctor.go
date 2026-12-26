@@ -28,6 +28,7 @@ func Doctor(ctx context.Context, s config.Settings, r runner.Runner) []Check {
 		{"make-voice-free", runner.Cmd{Name: s.VoiceBin, Args: []string{"--help"}, Env: e}},
 		{"Claude Code CLI", runner.Cmd{Name: s.ClaudeBin, Args: []string{"--version"}, Env: e}},
 		{"FFmpeg", runner.Cmd{Name: "ffmpeg", Args: []string{"-version"}, Env: e}},
+		{"make-video-3d (video 3D)", runner.Cmd{Name: s.Video3DPython, Args: []string{"-m", "scene3d", "--version"}, Dir: s.Video3DRepo, Env: e}},
 	}
 	out := make([]Check, 0, len(probes))
 	for _, p := range probes {
