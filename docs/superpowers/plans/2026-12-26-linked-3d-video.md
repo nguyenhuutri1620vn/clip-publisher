@@ -159,7 +159,7 @@ Cổng duyệt nghĩa là dừng lại chờ chủ kênh xem hình.
 - Doctor kiểm tra Blender; hiển thị tiến độ render.
 - Prompt 2D ưu tiên `match` và `follow` khi hai cảnh có vật chung.
 
-**Trạng thái (2026-12-27).** Xong trong nhánh `claude/video-3d-transitions-8e57bf`, chưa commit. App chỉ viết `3d-2.0` sau khi nhánh `feat/blender-characters` được gộp vào `~/Documents/Code/make-video-3d`; trước đó vẫn viết `3d-1.0`.
+**Trạng thái (2026-12-27).** Xong trong nhánh `claude/video-3d-transitions-8e57bf`, kèm phần chọn AI viết kịch bản. Engine đã gộp vào `master` của `~/Documents/Code/make-video-3d` ngày 2026-12-27; máy nào chưa có bản đó thì app vẫn viết `3d-1.0`.
 
 ### Bước 8. Video hoàn chỉnh — CỔNG DUYỆT 3
 - Render trọn một kịch bản thật của kênh có trận đánh.
