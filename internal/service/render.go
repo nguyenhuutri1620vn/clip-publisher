@@ -196,7 +196,7 @@ func (s *Service) render(videoID int64) error {
 		s.mu.Unlock()
 		s.emitProgress(videoID)
 		s.changed(videoID)
-		s.renderJob(ctx, videoID, v.Title, r, job, ver.ScriptPath, voiceDir, voice, music, set, p, from)
+		s.renderJob(ctx, videoID, v.Title, r, job, ver.ScriptPath, voiceDir, voice, music, set, p, from, true)
 		s.clearProgress(videoID)
 		s.changed(videoID)
 		return nil
@@ -208,8 +208,10 @@ func (s *Service) render(videoID int64) error {
 	return nil
 }
 
+// renderJob runs one queued render. With trim, a render that stops only on overlapping moves is
+// repaired (trimMoves) and rendered again, once, as part of the same job.
 func (s *Service) renderJob(ctx context.Context, videoID int64, title string, r store.Render, job store.Job,
-	script, voiceDir, voice, music string, set config.Settings, p *ProgressDTO, from *store.Render) {
+	script, voiceDir, voice, music string, set config.Settings, p *ProgressDTO, from *store.Render, trim bool) {
 	start := time.Now()
 	var logMu sync.Mutex
 	_ = os.MkdirAll(filepath.Dir(r.LogPath), 0o755)
@@ -295,6 +297,16 @@ func (s *Service) renderJob(ctx context.Context, videoID int64, title string, r 
 			step = string(pipeline.StepValidate)
 		}
 		_ = s.d.Store.FinishRender(r.ID, "FAILED", msg, secs)
+		if overlaps := pipeline.MoveOverlaps(res.Output); trim && err == nil && len(overlaps) > 0 {
+			next, nextScript, terr := s.trimMoves(ctx, videoID, r, overlaps)
+			if terr == nil {
+				s.logJob(videoID, kind, "FAILED", secs, fmt.Sprintf("%s: %s (moves trimmed in v%d, rendering again)", step, msg, next.Version))
+				s.changed(videoID)
+				s.renderJob(ctx, videoID, title, next, job, nextScript, voiceDir, voice, music, set, p, nil, false)
+				return
+			}
+			s.d.Log.Warn("cannot trim overlapping moves", "video", videoID, "error", terr)
+		}
 		_ = s.d.Store.SetJobState(job.ID, "FAILED", msg)
 		_ = s.d.Store.SetStatus(videoID, store.StatusFailed, fmt.Sprintf("Render (%s): %s", step, msg))
 		s.logJob(videoID, kind, "FAILED", secs, fmt.Sprintf("%s: %s", step, msg))
@@ -311,6 +323,52 @@ func (s *Service) renderJob(ctx context.Context, videoID int64, title string, r 
 			s.d.Notify("Video đã render xong", title)
 		}
 	}
+}
+
+// trimMoves repairs a render that stopped on overlapping moves. The script's moves are timed before
+// any voice exists, so a move longer than its spoken narration runs into the next slide's move; the
+// error carries the real start times, and the earlier move is shortened to fit them. The result is
+// a new script version and a new render row for it; the failed version and render are kept.
+func (s *Service) trimMoves(ctx context.Context, videoID int64, r store.Render, overlaps []scriptmodel.MoveOverlap) (store.Render, string, error) {
+	defer s.lockVideo(videoID)()
+	v, err := s.d.Store.GetVideo(videoID)
+	if err != nil {
+		return r, "", err
+	}
+	if v.CurrentVersion != r.Version {
+		return r, "", fmt.Errorf("current version is v%d, not the rendered v%d", v.CurrentVersion, r.Version)
+	}
+	_, sc, notes, err := s.current(v)
+	if err != nil {
+		return r, "", err
+	}
+	script, ids, err := sc.WithMovesTrimmed(overlaps)
+	if err != nil {
+		return r, "", err
+	}
+	dir := s.videoDir(v)
+	errs, warns, err := s.validate(ctx, dir, script)
+	if err != nil {
+		return r, "", err
+	}
+	if len(errs) > 0 {
+		return r, "", errors.New(strings.Join(errs, "; "))
+	}
+	summary := "Rút ngắn chuyển động cho khớp giọng đọc: cảnh " + strings.Join(ids, ", ")
+	if err := s.saveVersion(&v, script, notes, "auto", summary, warns); err != nil {
+		return r, "", err
+	}
+	next := store.Render{VideoID: videoID, Version: v.CurrentVersion, Kind: r.Kind, State: "RUNNING", Music: r.Music, MusicVolume: r.MusicVolume}
+	if err := s.d.Store.AddRender(&next); err != nil {
+		return r, "", err
+	}
+	next.MP4Path = workspace.RenderMP4Path(dir, next.Version, next.ID)
+	next.LogPath = workspace.RenderLogPath(dir, next.Version, next.ID)
+	next.ReportPath = pipeline.ReportPath(next.MP4Path)
+	if err := s.d.Store.SetRenderPaths(next.ID, next.MP4Path, next.ReportPath, next.LogPath); err != nil {
+		return r, "", err
+	}
+	return next, workspace.ScriptPath(dir, next.Version), nil
 }
 
 // hasDoneRender reports whether the video already has a finished full render (so this one is a re-render).
