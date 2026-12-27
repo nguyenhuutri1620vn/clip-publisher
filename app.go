@@ -123,7 +123,7 @@ func (a *App) startup(ctx context.Context) {
 		a.log.Error("startup", "error", err)
 		return
 	}
-	a.log.Info("startup", "video_repo", s.VideoRepo, "voice_repo", s.VoiceRepo, "claude_model", s.ClaudeModel)
+	a.log.Info("startup", "video_repo", s.VideoRepo, "voice_repo", s.VoiceRepo, "ai_provider", s.AIProvider, "claude_model", s.ClaudeModel)
 	go func() {
 		a.svc.AutoCleanup()
 		if _, err := a.svc.Import(); err != nil {
@@ -138,7 +138,7 @@ func (a *App) beforeClose(ctx context.Context) (prevent bool) {
 	}
 	answer, err := runtime.MessageDialog(ctx, runtime.MessageDialogOptions{
 		Type: runtime.QuestionDialog, Title: "Đang render",
-		Message: "Đang có việc chạy (render hoặc Claude). Thoát sẽ huỷ việc đó. Thoát?",
+		Message: "Đang có việc chạy (render hoặc AI). Thoát sẽ huỷ việc đó. Thoát?",
 		Buttons: []string{"Thoát", "Ở lại"}, DefaultButton: "Ở lại", CancelButton: "Ở lại",
 	})
 	if err != nil || answer != "Thoát" {
@@ -506,7 +506,31 @@ func (a *App) ListVoices() ([]string, error) { return config.ListVoices(a.getSet
 func (a *App) ListMusic() ([]string, error)  { return config.ListMusic(a.getSettings()) }
 
 func (a *App) RunDoctor() []pipeline.Check {
-	return pipeline.Doctor(a.ctx, a.getSettings(), runner.ExecRunner{})
+	if a.svc == nil {
+		return pipeline.Doctor(a.ctx, a.getSettings(), runner.ExecRunner{})
+	}
+	return a.svc.Doctor(a.ctx)
+}
+
+// SetAIKey saves the API key of a model provider in the Keychain ("" removes it).
+func (a *App) SetAIKey(provider, key string) error {
+	return a.call(func() error { return a.svc.SetAIKey(provider, key) })
+}
+
+// HasAIKey tells whether a provider's API key is saved.
+func (a *App) HasAIKey(provider string) (bool, error) {
+	if err := a.ready(); err != nil {
+		return false, err
+	}
+	return a.svc.HasAIKey(provider)
+}
+
+// ListAIModels connects with the settings on screen and lists the provider's models.
+func (a *App) ListAIModels(s config.Settings) ([]string, error) {
+	if err := a.ready(); err != nil {
+		return nil, err
+	}
+	return a.svc.AIModels(a.ctx, s)
 }
 
 func (a *App) call(fn func() error) error {

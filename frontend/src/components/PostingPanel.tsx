@@ -22,7 +22,7 @@ export default function PostingPanel({d}: {d: VideoDetail}) {
         </button>
       </div>
       {d.video.editable && !d.video.approved && <div className="small warn-text">Video chưa duyệt. Nên xem lại trước khi đăng.</div>}
-      {!d.caption && <div className="small warn-text">Chưa có caption. Bấm “Claude viết caption” ở trên.</div>}
+      {!d.caption && <div className="small warn-text">Chưa có caption. Bấm “AI viết caption” ở trên.</div>}
       {!d.posts.some(p => p.canAuto) && (
         <div className="small dim">Muốn app tự đăng lên YouTube và Facebook: vào Cài đặt → Đăng tự động.</div>
       )}

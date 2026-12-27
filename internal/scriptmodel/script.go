@@ -23,7 +23,17 @@ type Slide struct {
 	// "_<slide id>" for a 2.6 slide without one (its own one-slide shot). Empty before 2.6.
 	Shot    string
 	Effects Effects
-	Raw     json.RawMessage
+	// Link leads into the next slide of a linked 3D film (schema 3d-2.x); nil for a plain dissolve.
+	Link *Link
+	Raw  json.RawMessage
+}
+
+// Link is what carries the picture from one scene into the next.
+type Link struct {
+	Type string `json:"type"`
+	By   string `json:"by"`
+	To   string `json:"to"`
+	Why  string `json:"why"`
 }
 
 // Shot is one entry of the top-level "shots" object (schema 2.6+), in file order.
@@ -52,6 +62,39 @@ type slideFields struct {
 	Claim     bool   `json:"claim"`
 	Shot      string `json:"shot"`
 	Scene     *scene `json:"scene"`
+}
+
+// linkedFields are the parts of a slide that only linked 3D films have.
+type linkedFields struct {
+	Place string `json:"place"`
+	Cast  []struct {
+		Role  string `json:"role"`
+		Count int    `json:"count"`
+	} `json:"cast"`
+	Props []struct {
+		Type string `json:"type"`
+	} `json:"props"`
+	Link *Link `json:"link"`
+}
+
+// summary describes a linked scene: "court · king, envoy, soldier ×3 · flag".
+func (f linkedFields) summary() string {
+	var cast, props []string
+	for _, c := range f.Cast {
+		for i := 0; i < max(1, c.Count); i++ {
+			cast = append(cast, c.Role)
+		}
+	}
+	for _, p := range f.Props {
+		props = append(props, p.Type)
+	}
+	parts := []string{f.Place}
+	for _, l := range [][]string{cast, props} {
+		if len(l) > 0 {
+			parts = append(parts, countTypes(l))
+		}
+	}
+	return strings.Join(parts, " · ")
 }
 
 type scene struct {
@@ -153,6 +196,16 @@ func Parse(data []byte) (*Script, error) {
 		}
 		if f.Shot != "" {
 			sl.SceneSummary = shotSummary(f.Shot, shots)
+		}
+		if strings.HasPrefix(s.SchemaVersion, "3d-2.") {
+			var lf linkedFields
+			if err := json.Unmarshal(rs, &lf); err != nil {
+				return nil, fmt.Errorf("slides[%d]: %w", i, err)
+			}
+			sl.SceneSummary = lf.summary()
+			if lf.Link != nil && lf.Link.Type != "" && lf.Link.Type != "dissolve" {
+				sl.Link = lf.Link
+			}
 		}
 		s.Slides = append(s.Slides, sl)
 	}

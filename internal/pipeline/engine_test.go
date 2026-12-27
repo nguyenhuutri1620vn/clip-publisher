@@ -89,6 +89,46 @@ func TestRemixAlwaysSupportedFor3D(t *testing.T) {
 	}
 }
 
+func TestLinkedVersions(t *testing.T) {
+	for script, want := range map[string]bool{
+		`{"schema_version": "3d-2.0"}`: true, `{"schema_version": "3d-1.0"}`: false, `{"schema_version": "2.6"}`: false, `nonsense`: false,
+	} {
+		if IsLinked([]byte(script)) != want {
+			t.Errorf("IsLinked(%s) != %v", script, want)
+		}
+	}
+	if EngineOf([]byte(`{"schema_version": "3d-2.0"}`)) != Engine3D {
+		t.Error("a linked film is rendered by make-video-3d")
+	}
+}
+
+func TestRenderProgressOfALinkedFilm(t *testing.T) {
+	p := Progress{}
+	p.Feed("$ /r/v3/.venv/bin/python -m scene3d render --script s.json --out o.mp4")
+	steps := []struct {
+		line        string
+		changed     bool
+		part        string
+		done, total int
+		left        float64
+	}{
+		{"sculpting 4 figure(s), kept for later films", false, "", 0, 0, -1},
+		{"sculpted figure 3/4", true, "figures", 3, 4, -1},
+		{"frame 60/2900 (31 min left)", true, "frames", 60, 2900, 1860},
+		{"rendered slide 1/15", false, "frames", 60, 2900, 1860},
+		{"frame 2900/2900 (0 min left)", true, "frames", 2900, 2900, 0},
+	}
+	for _, s := range steps {
+		if p.Feed(s.line) != s.changed || p.RenderPart != s.part || p.RenderDone != s.done || p.RenderTotal != s.total || p.LeftSec != s.left {
+			t.Fatalf("%q: %+v", s.line, p)
+		}
+	}
+	old := Progress{}
+	if !old.Feed("rendered slide 2/5") || old.RenderPart != "slides" || old.RenderDone != 2 || old.RenderTotal != 5 {
+		t.Fatalf("3d-1.0 progress %+v", old)
+	}
+}
+
 func TestProgressFrom3DLog(t *testing.T) {
 	var p Progress
 	lines := []string{

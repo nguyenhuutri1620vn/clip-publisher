@@ -33,6 +33,9 @@ func (p ProgressDTO) withTimes() ProgressDTO {
 		p.EtaSec = float64(left*voiceETA + renderETA)
 		if p.Step == pipeline.StepRender || p.Step == pipeline.StepAudio {
 			p.EtaSec = renderETA
+			if p.RenderTotal > 0 { // the renderer reports its own pace
+				p.EtaSec = max(0, p.LeftSec)
+			}
 		}
 	}
 	return p
@@ -70,6 +73,8 @@ type SlideDTO struct {
 	EstSeconds   float64             `json:"estSeconds"`
 	PreviewURL   string              `json:"previewUrl"`
 	PreviewShot  string              `json:"previewShot"` // set when PreviewURL is a 2.6 shot contact sheet
+	Link         *scriptmodel.Link   `json:"link"`        // how the scene leads into the next one (linked 3D films), nil when it does not
+	LinkURL      string              `json:"linkUrl"`     // preview of that passage
 	StartSec     float64             `json:"startSec"`
 	RawJSON      string              `json:"rawJson"`
 	Shot         string              `json:"shot"`     // top-level shot id (schema 2.6+), "" when the slide has none

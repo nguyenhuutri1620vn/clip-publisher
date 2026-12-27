@@ -4,7 +4,7 @@ import {ClipboardSetText} from '../../wailsjs/runtime/runtime';
 
 const len = (s: string) => [...s].length;
 
-// CaptionBox: Claude writes the post caption (at most captionMax characters, with the channel's
+// CaptionBox: AI writes the post caption (at most captionMax characters, with the channel's
 // hashtags); the owner can edit, save and copy it.
 export default function CaptionBox({d}: {d: VideoDetail}) {
   const id = d.video.id;
@@ -47,7 +47,7 @@ export default function CaptionBox({d}: {d: VideoDetail}) {
     <div className="caption-box">
       <div className="caption-head">
         <strong>Caption</strong>
-        <label className="small dim caption-ep" title="Số tập ở đầu caption; video chưa có số sẽ lấy số kế tiếp khi Claude viết caption">
+        <label className="small dim caption-ep" title="Số tập ở đầu caption; video chưa có số sẽ lấy số kế tiếp khi AI viết caption">
           Ep{' '}
           <input type="number" min={1} value={ep} placeholder="tự cấp" disabled={writing}
                  onChange={e => setEp(e.target.value)} onBlur={saveEp}
@@ -55,7 +55,7 @@ export default function CaptionBox({d}: {d: VideoDetail}) {
         </label>
         <span className={'small ' + (over ? 'over' : 'dim')}>{n}/{d.captionMax} ký tự</span>
       </div>
-      <textarea value={text} rows={2} disabled={writing} placeholder="Bấm “Claude viết caption” hoặc tự gõ."
+      <textarea value={text} rows={2} disabled={writing} placeholder="Bấm “AI viết caption” hoặc tự gõ."
                 onChange={e => setText(e.target.value)}/>
       {err && <div className="banner error">{err}</div>}
       {text && (over || missing.length > 0) && (
@@ -65,7 +65,7 @@ export default function CaptionBox({d}: {d: VideoDetail}) {
       )}
       <div className="caption-actions">
         <button onClick={write} disabled={writing}>
-          {writing ? 'Claude đang viết…' : d.caption ? 'Viết lại' : 'Claude viết caption'}
+          {writing ? 'AI đang viết…' : d.caption ? 'Viết lại' : 'AI viết caption'}
         </button>
         {dirty && !writing && <button className="primary" onClick={save}>Lưu</button>}
         <button onClick={copy} disabled={!text || writing}>{copied ? 'Đã sao chép' : 'Sao chép'}</button>

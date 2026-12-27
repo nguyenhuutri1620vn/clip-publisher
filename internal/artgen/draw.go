@@ -12,6 +12,7 @@ import (
 
 	"clip-publisher/internal/claudecli"
 	"clip-publisher/internal/config"
+	"clip-publisher/internal/llm"
 	"clip-publisher/internal/pipeline"
 	"clip-publisher/internal/runner"
 )
@@ -19,10 +20,11 @@ import (
 // TmpDir is where work files live inside a video's artwork folder.
 const TmpDir = ".tmp"
 
-// Drawer draws artwork with Claude and checks it with history_shorts.
+// Drawer draws artwork with the chosen model and checks it with history_shorts.
 type Drawer struct {
 	Runner     runner.Runner
 	Settings   config.Settings
+	AI         llm.Asker // nil = the one Settings names, without an API key
 	Contract   Contract
 	Timeout    time.Duration
 	MaxRepairs int            // 3
@@ -72,7 +74,7 @@ func (d *Drawer) Draw(ctx context.Context, dir string, spec Spec, scenes, feedba
 	prompt := DrawPrompt(d.Contract, spec, scenes, feedback, prev)
 	var current []byte
 	for round := 0; ; round++ {
-		reply, err := d.claude(ctx, claudecli.NoToolsArgs, os.TempDir(), prompt)
+		reply, err := d.ask(ctx, "", "", prompt)
 		if err != nil {
 			return result(fail(err.Error()))
 		}
@@ -131,7 +133,7 @@ func (d *Drawer) Draw(ctx context.Context, dir string, spec Spec, scenes, feedba
 // review runs the self-review call; true when a revised drawing passed the check and replaced
 // the work file (a failing revision restores the previous one).
 func (d *Drawer) review(ctx context.Context, tmp string, spec Spec, current []byte, work string) bool {
-	reply, err := d.claude(ctx, claudecli.ReadOnlyArgs, tmp, ReviewPrompt(d.Contract, spec, spec.Name+".png", current))
+	reply, err := d.ask(ctx, tmp, spec.Name+".png", ReviewPrompt(d.Contract, spec, spec.Name+".png", current))
 	if err != nil {
 		return false
 	}
@@ -156,28 +158,16 @@ func (d *Drawer) review(ctx context.Context, tmp string, spec Spec, current []by
 	return true
 }
 
-func (d *Drawer) claude(ctx context.Context, args []string, dir, prompt string) (string, error) {
-	c := runner.Cmd{
-		Name:    d.Settings.ClaudeBin,
-		Args:    append([]string(nil), args...),
-		Stdin:   prompt,
-		Dir:     dir,
-		Env:     runner.ChildEnv(os.Environ(), filepath.Dir(d.Settings.ClaudeBin)),
-		Timeout: d.Timeout,
-		OnStart: d.OnStart,
+func (d *Drawer) ask(ctx context.Context, dir, image, prompt string) (string, error) {
+	ai := d.AI
+	if ai == nil {
+		ai = llm.New(d.Settings, d.Runner, nil)
 	}
-	res, err := d.Runner.Run(ctx, c, nil)
-	switch {
-	case ctx.Err() != nil:
+	text, err := ai.Ask(ctx, llm.Request{Prompt: prompt, Image: image, Dir: dir, Timeout: d.Timeout, OnStart: d.OnStart, SkipModel: true})
+	if ctx.Err() != nil {
 		return "", errors.New(reasonCanceled)
-	case errors.Is(err, runner.ErrTimeout):
-		return "", fmt.Errorf("Claude vẽ quá thời gian (%s)", d.Timeout)
-	case err != nil:
-		return "", fmt.Errorf("không chạy được Claude: %w", err)
-	case res.ExitCode != 0:
-		return "", fmt.Errorf("Claude thoát với mã %d: %s", res.ExitCode, claudecli.LastLine(res.Output))
 	}
-	return claudecli.ParseEnvelope([]byte(res.Output))
+	return text, err
 }
 
 func (d *Drawer) check(ctx context.Context, dir, name string) ([]string, error) {

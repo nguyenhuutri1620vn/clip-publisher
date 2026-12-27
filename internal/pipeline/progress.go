@@ -3,6 +3,8 @@ package pipeline
 import (
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,13 +27,52 @@ type Progress struct {
 	Step      Step   `json:"step"`
 	VoiceDone int    `json:"voiceDone"`
 	VoiceID   string `json:"voiceId"`
+	// What the render step is doing ("figures", "frames" or "slides") and how far it is. Only
+	// make-video-3d tells; RenderTotal is 0 otherwise.
+	RenderPart  string `json:"renderPart"`
+	RenderDone  int    `json:"renderDone"`
+	RenderTotal int    `json:"renderTotal"`
+	// LeftSec is the renderer's own guess of the seconds left, -1 when it gives none.
+	LeftSec float64 `json:"leftSec"`
+}
+
+// renderLines are the lines make-video-3d prints while it renders.
+var renderLines = []struct {
+	part string
+	re   *regexp.Regexp
+}{
+	{"figures", regexp.MustCompile(`^sculpted figure (\d+)/(\d+)`)},
+	{"frames", regexp.MustCompile(`^frame (\d+)/(\d+)(?: \((\d+) min left\))?`)},
+	{"slides", regexp.MustCompile(`^rendered slide (\d+)/(\d+)`)},
+}
+
+func (p *Progress) feedRender(line string) bool {
+	for _, l := range renderLines {
+		m := l.re.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		if l.part == "slides" && p.RenderPart == "frames" {
+			return false // frames say it more finely
+		}
+		p.RenderPart, p.LeftSec = l.part, -1
+		p.RenderDone, _ = strconv.Atoi(m[1])
+		p.RenderTotal, _ = strconv.Atoi(m[2])
+		if len(m) > 3 && m[3] != "" {
+			n, _ := strconv.Atoi(m[3])
+			p.LeftSec = float64(n * 60)
+		}
+		return true
+	}
+	return false
 }
 
 // Feed reads one output line; it returns true when the progress changed.
 func (p *Progress) Feed(line string) bool {
 	if !strings.HasPrefix(line, "$ ") {
-		return false
+		return p.feedRender(line)
 	}
+	p.RenderPart, p.RenderDone, p.RenderTotal, p.LeftSec = "", 0, 0, -1
 	switch {
 	case strings.Contains(line, "history_shorts validate"), strings.Contains(line, "scene3d validate"):
 		p.Step = StepValidate

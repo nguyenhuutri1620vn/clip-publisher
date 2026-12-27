@@ -16,12 +16,17 @@ import (
 
 // Settings are the user-editable paths and defaults (PRD F1).
 type Settings struct {
-	VideoRepo    string `json:"video_repo"`
-	VoiceRepo    string `json:"voice_repo"`
-	VideoPython  string `json:"video_python"`
-	VoiceBin     string `json:"voice_bin"`
-	ClaudeBin    string `json:"claude_bin"`
-	ClaudeModel  string `json:"claude_model"` // passed as `claude --model`; ClaudeModelCLI = the CLI's own default
+	VideoRepo   string `json:"video_repo"`
+	VoiceRepo   string `json:"voice_repo"`
+	VideoPython string `json:"video_python"`
+	VoiceBin    string `json:"voice_bin"`
+	ClaudeBin   string `json:"claude_bin"`
+	ClaudeModel string `json:"claude_model"` // passed as `claude --model`; ClaudeModelCLI = the CLI's own default
+	// AIProvider writes scripts, captions and drawings: ProviderClaude (default), ProviderGemini,
+	// ProviderOllama or ProviderOpenAI. API keys are kept in the Keychain, never here.
+	AIProvider   string `json:"ai_provider"`
+	AIModel      string `json:"ai_model"`    // model of a provider other than Claude; "" = its default
+	AIBaseURL    string `json:"ai_base_url"` // address for ProviderOpenAI, or an Ollama that is not on the usual port
 	Workspace    string `json:"workspace"`
 	DefaultVoice string `json:"default_voice"`
 	DefaultMusic string `json:"default_music"`
@@ -51,6 +56,38 @@ const DefaultMaxNewArtwork = 8
 
 const settingsKey = "settings"
 
+// Who answers the app's questions.
+const (
+	ProviderClaude = "claude"
+	ProviderGemini = "gemini"
+	ProviderOllama = "ollama"
+	ProviderOpenAI = "openai" // any service with the OpenAI chat API
+)
+
+const defaultOllamaURL = "http://127.0.0.1:11434"
+
+// defaultAIModel is used while no model is picked (ProviderOpenAI has none: it must be picked).
+var defaultAIModel = map[string]string{ProviderGemini: "gemini-helium", ProviderOllama: "qwen3:8b"}
+
+// AIModelOrDefault is the model to ask, for a provider other than Claude.
+func (s Settings) AIModelOrDefault() string {
+	if s.AIModel != "" {
+		return s.AIModel
+	}
+	return defaultAIModel[s.AIProvider]
+}
+
+// OllamaURL is where Ollama listens.
+func (s Settings) OllamaURL() string {
+	if s.AIBaseURL != "" {
+		return s.AIBaseURL
+	}
+	return defaultOllamaURL
+}
+
+// UsesClaude tells whether the Claude Code CLI is the chosen model.
+func (s Settings) UsesClaude() bool { return s.AIProvider == "" || s.AIProvider == ProviderClaude }
+
 // ClaudeModelCLI means "do not pass --model": Claude Code uses its own default model.
 const ClaudeModelCLI = "default"
 
@@ -79,6 +116,7 @@ func Defaults(home string, lookPath func(string) (string, error)) Settings {
 		VoiceBin:          filepath.Join(voice, ".venv", "bin", "make-voice-free"),
 		ClaudeBin:         claude,
 		ClaudeModel:       "haiku",
+		AIProvider:        ProviderClaude,
 		Workspace:         filepath.Join(home, "ClipPublisher"),
 		DefaultVoice:      "narrator_mid",
 		CleanupDays:       DefaultCleanupDays,
@@ -140,6 +178,8 @@ func Load(st *store.Store, defaults Settings) (Settings, error) {
 		pick(&out.ClaudeBin, saved.ClaudeBin)
 	}
 	pick(&out.ClaudeModel, saved.ClaudeModel)
+	pick(&out.AIProvider, saved.AIProvider)
+	out.AIModel, out.AIBaseURL = saved.AIModel, saved.AIBaseURL
 	pick(&out.Workspace, saved.Workspace)
 	pick(&out.DefaultVoice, saved.DefaultVoice)
 	out.DefaultMusic = saved.DefaultMusic

@@ -110,12 +110,20 @@ export function GetVideo(arg1) {
   return window['go']['main']['App']['GetVideo'](arg1);
 }
 
+export function HasAIKey(arg1) {
+  return window['go']['main']['App']['HasAIKey'](arg1);
+}
+
 export function Hide(arg1) {
   return window['go']['main']['App']['Hide'](arg1);
 }
 
 export function ImportExisting() {
   return window['go']['main']['App']['ImportExisting']();
+}
+
+export function ListAIModels(arg1) {
+  return window['go']['main']['App']['ListAIModels'](arg1);
 }
 
 export function ListMusic() {
@@ -192,6 +200,10 @@ export function SaveCaption(arg1, arg2) {
 
 export function SaveSettings(arg1) {
   return window['go']['main']['App']['SaveSettings'](arg1);
+}
+
+export function SetAIKey(arg1, arg2) {
+  return window['go']['main']['App']['SetAIKey'](arg1, arg2);
 }
 
 export function SetApproved(arg1, arg2) {

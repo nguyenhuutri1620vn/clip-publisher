@@ -2,6 +2,7 @@ import {useEffect, useState} from 'react';
 import {api, Check, errText, fmtBytes, Settings as S} from '../api';
 import {service} from '../../wailsjs/go/models';
 import {config} from '../../wailsjs/go/models';
+import AISettings from './AISettings';
 import PreviewButton from './PreviewButton';
 import SocialAccounts from './SocialAccounts';
 
@@ -12,7 +13,7 @@ const fields: {key: keyof S; label: string; hint?: string; readOnly?: boolean}[]
   {key: 'video3d_python', label: 'Python của make-video-3d', hint: 'Thường là <thư mục>/.venv/bin/python'},
   {key: 'voice_repo', label: 'Thư mục make-voice-free'},
   {key: 'voice_bin', label: 'Lệnh make-voice-free', hint: 'Thường là <thư mục>/.venv/bin/make-voice-free'},
-  {key: 'claude_bin', label: 'Lệnh Claude Code'},
+  {key: 'claude_bin', label: 'Lệnh Claude Code', hint: 'Chỉ cần khi AI viết kịch bản là Claude Code'},
   {key: 'workspace', label: 'Thư mục làm việc', readOnly: true, hint: 'Cố định trong bản này'},
 ];
 
@@ -66,7 +67,7 @@ export default function Settings() {
       <div className="page-head"><h2>Cài đặt</h2></div>
       <div className="settings">
         <p className="dim" style={{margin: 0}}>
-          App gọi 2 project có sẵn trên máy và Claude Code. Đường dẫn sai thì bấm “Kiểm tra công cụ” sẽ thấy ngay.
+          App gọi các project có sẵn trên máy và AI bạn chọn ở dưới. Đường dẫn sai thì bấm “Kiểm tra công cụ” sẽ thấy ngay.
         </p>
 
         <div className="group">
@@ -80,17 +81,9 @@ export default function Settings() {
           ))}
         </div>
 
+        <AISettings s={s} set={patch => { setS(config.Settings.createFrom({...s, ...patch})); setMsg(''); }}/>
+
         <div className="group">
-          <label className="group-row">
-            <span>Model Claude</span>
-            <select value={s.claude_model} onChange={e => set('claude_model', e.target.value)}>
-              <option value="haiku">Haiku (nhanh, rẻ)</option>
-              <option value="sonnet">Sonnet</option>
-              <option value="opus">Opus (mạnh nhất, chậm)</option>
-              <option value="default">Theo cài đặt của Claude Code</option>
-            </select>
-            <span className="hint small dim">Dùng khi viết kịch bản và khi chat sửa script</span>
-          </label>
           <label className="group-row">
             <span>Giọng đọc mặc định</span>
             <span className="picker">
@@ -158,13 +151,13 @@ export default function Settings() {
             <span>Số hình vẽ mới tối đa mỗi video</span>
             <input type="number" min={0} max={30} value={s.max_new_artwork}
                    onChange={e => set('max_new_artwork', Math.max(0, Math.floor(Number(e.target.value) || 0)))}/>
-            <span className="hint small dim">Claude vẽ thêm đồ vật, tình tiết mà thư viện chưa có. 0 = không vẽ.</span>
+            <span className="hint small dim">AI vẽ thêm đồ vật, tình tiết mà thư viện chưa có. 0 = không vẽ.</span>
           </label>
           <label className="group-row">
-            <span>Cho Claude tự xem lại hình</span>
+            <span>Cho AI tự xem lại hình</span>
             <input type="checkbox" checked={s.artwork_self_review}
                    onChange={e => set('artwork_self_review', e.target.checked)}/>
-            <span className="hint small dim">Mỗi hình tốn thêm một lần gọi Claude để sửa chỗ chưa rõ.</span>
+            <span className="hint small dim">Mỗi hình tốn thêm một lần gọi AI để sửa chỗ chưa rõ.</span>
           </label>
         </div>
 

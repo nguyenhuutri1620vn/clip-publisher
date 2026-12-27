@@ -45,7 +45,7 @@ Hiện tại không có chỗ nào để quản lý: video nằm rải rác tron
 
 - C1. macOS (M1 Pro). Go + **Wails v2**, UI React + TypeScript.
 - C2. Chỉ giao tiếp với 2 project qua **CLI + file**. Không import code, không sửa repo của chúng trong MVP.
-- C3. Gọi Claude qua **Claude Code CLI** (`claude -p`, đã cài: `~/.nvm/.../bin/claude`), dùng gói hiện có, không API key. Claude chỉ được trả về văn bản; app tự ghi file.
+- C3. (Cập nhật 2026-12-27: chủ kênh muốn chạy được không cần Claude; AI viết kịch bản nay chọn trong Cài đặt, gồm Gemini, Ollama, API kiểu OpenAI.) Gọi Claude qua **Claude Code CLI** (`claude -p`, đã cài: `~/.nvm/.../bin/claude`), dùng gói hiện có, không API key. Claude chỉ được trả về văn bản; app tự ghi file.
 - C4. Mọi lệnh chạy dưới dạng `exec` với danh sách tham số, **không qua shell**.
 - C5. Dữ liệu app: SQLite + thư mục làm việc trên máy. Không server, không mạng ngoài lời gọi Claude.
 - C6. Render chạy **1 job một lúc** (voice + encode đã dùng nhiều CPU).

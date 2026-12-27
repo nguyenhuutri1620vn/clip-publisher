@@ -22,6 +22,7 @@ func TestDefaults(t *testing.T) {
 		VoiceBin:          "/Users/x/Documents/Code/make-voice-free/.venv/bin/make-voice-free",
 		ClaudeBin:         "/opt/n/bin/claude",
 		ClaudeModel:       "haiku",
+		AIProvider:        ProviderClaude,
 		Workspace:         "/Users/x/ClipPublisher",
 		DefaultVoice:      "narrator_mid",
 		DefaultMusic:      "",
@@ -293,5 +294,49 @@ func TestSettingsArtworkDefaults(t *testing.T) {
 	st.SetSetting("settings", `{"max_new_artwork":-2}`)
 	if n, _ := Load(st, def); n.MaxNewArtwork != 8 {
 		t.Fatalf("negative → default: %+v", n)
+	}
+}
+
+func TestAIProviderSettings(t *testing.T) {
+	for _, c := range []struct {
+		s     Settings
+		model string
+	}{
+		{Settings{AIProvider: ProviderGemini}, "gemini-helium"},
+		{Settings{AIProvider: ProviderGemini, AIModel: "x"}, "x"},
+		{Settings{AIProvider: ProviderOpenAI}, ""},
+	} {
+		if got := c.s.AIModelOrDefault(); got != c.model {
+			t.Errorf("%+v: %q", c.s, got)
+		}
+	}
+	if !(Settings{}).UsesClaude() || (Settings{AIProvider: ProviderOllama}).UsesClaude() {
+		t.Error("UsesClaude")
+	}
+	if got := (Settings{}).OllamaURL(); got != "http://127.0.0.1:11434" {
+		t.Error(got)
+	}
+}
+
+// Settings saved before providers existed keep using Claude; a chosen provider survives a restart.
+func TestAIProviderIsLoaded(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "app.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	d := Defaults("/h", lookFail)
+	if err := st.SetSetting(settingsKey, `{"claude_model":"sonnet"}`); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := Load(st, d); err != nil || s.AIProvider != ProviderClaude || s.ClaudeModel != "sonnet" {
+		t.Fatalf("%+v %v", s, err)
+	}
+	d.AIProvider, d.AIModel, d.AIBaseURL = ProviderOpenAI, "m", "https://ai.example/v1"
+	if err := Save(st, d); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := Load(st, Defaults("/h", lookFail)); err != nil || s.AIProvider != ProviderOpenAI || s.AIModel != "m" || s.AIBaseURL != "https://ai.example/v1" {
+		t.Fatalf("%+v %v", s, err)
 	}
 }

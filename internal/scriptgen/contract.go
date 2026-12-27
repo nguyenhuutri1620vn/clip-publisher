@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"clip-publisher/internal/artgen"
+	"clip-publisher/internal/pipeline"
 )
 
 // section returns the text from the line starting with `start` up to (not incl.) the next line
@@ -75,22 +76,38 @@ func LoadExamples(videoRepo string) ([]string, error) {
 	return out, nil
 }
 
-// LoadContract3D reads make-video-3d's script contract (docs/contract.md, the whole file).
-func LoadContract3D(repo string) (string, error) {
-	b, err := os.ReadFile(filepath.Join(repo, "docs", "contract.md"))
+// contract3D is the contract file of a 3D schema.
+func contract3D(linked bool) string {
+	if linked {
+		return "contract-3d-2.md"
+	}
+	return "contract.md"
+}
+
+// HasLinked reports whether the installed make-video-3d knows linked films (schema 3d-2.0).
+func HasLinked(repo string) bool {
+	st, err := os.Stat(filepath.Join(repo, "docs", contract3D(true)))
+	return err == nil && !st.IsDir()
+}
+
+// LoadContract3D reads make-video-3d's script contract, the whole file: the one of linked films
+// (3d-2.0) or of the first engine (3d-1.0).
+func LoadContract3D(repo string, linked bool) (string, error) {
+	name := contract3D(linked)
+	b, err := os.ReadFile(filepath.Join(repo, "docs", name))
 	if err != nil {
-		return "", fmt.Errorf("không đọc được hợp đồng script 3D (make-video-3d/docs/contract.md): %w", err)
+		return "", fmt.Errorf("không đọc được hợp đồng script 3D (make-video-3d/docs/%s): %w", name, err)
 	}
 	return string(b), nil
 }
 
-// LoadExamples3D returns make-video-3d's example scripts (examples/*/script.json).
-func LoadExamples3D(repo string) ([]string, error) {
+// LoadExamples3D returns make-video-3d's example scripts of one schema (examples/*/script.json).
+func LoadExamples3D(repo string, linked bool) ([]string, error) {
 	paths, _ := filepath.Glob(filepath.Join(repo, "examples", "*", "script.json"))
 	sort.Strings(paths)
 	var out []string
 	for _, p := range paths {
-		if b, err := os.ReadFile(p); err == nil {
+		if b, err := os.ReadFile(p); err == nil && pipeline.IsLinked(b) == linked {
 			out = append(out, string(b))
 		}
 	}

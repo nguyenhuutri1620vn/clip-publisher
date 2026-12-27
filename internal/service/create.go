@@ -47,7 +47,7 @@ func (s *Service) CreateFromText(input, voice, music string) (int64, error) {
 }
 
 // CreateFromText3D is CreateFromText for a 3D video: Claude writes a make-video-3d script
-// ("3d-1.0") and every later step (preview, render, remix) runs make-video-3d.
+// (a linked film, "3d-2.0", when the installed make-video-3d knows it) and every later step (preview, render, remix) runs make-video-3d.
 func (s *Service) CreateFromText3D(input, voice, music string) (int64, error) {
 	return s.createFromText(input, voice, music, false, true)
 }
@@ -82,19 +82,19 @@ func (s *Service) createFromText(input, voice, music string, autoRender, engine3
 	return v.ID, nil
 }
 
-func (s *Service) generator(engine3D bool) (*scriptgen.Generator, error) {
+func (s *Service) generator(engine3D, linked bool) (*scriptgen.Generator, error) {
 	set := s.d.Settings()
 	if engine3D {
-		contract, err := scriptgen.LoadContract3D(set.Video3DRepo)
+		contract, err := scriptgen.LoadContract3D(set.Video3DRepo, linked)
 		if err != nil {
 			return nil, err
 		}
-		examples, err := scriptgen.LoadExamples3D(set.Video3DRepo)
+		examples, err := scriptgen.LoadExamples3D(set.Video3DRepo, linked)
 		if err != nil {
 			return nil, err
 		}
-		return &scriptgen.Generator{Runner: s.d.Runner, Settings: set, Contract: contract, Examples: examples,
-			Timeout: s.d.ClaudeTimeout, MaxRepairs: maxRepairs}, nil
+		return &scriptgen.Generator{Runner: s.d.Runner, Settings: set, AI: s.ai(), Contract: contract, Examples: examples,
+			Timeout: s.aiTimeout(), MaxRepairs: maxRepairs}, nil
 	}
 	contract, err := scriptgen.LoadContract(set.VideoRepo)
 	if err != nil {
@@ -109,11 +109,11 @@ func (s *Service) generator(engine3D bool) (*scriptgen.Generator, error) {
 	if limit > 0 && catalog != "" && !pipeline.ArtworkDirSupported(context.Background(), set, s.d.Runner) {
 		limit = 0 // make-video-free cannot load a video's own drawings yet: catalog only
 	}
-	return &scriptgen.Generator{Runner: s.d.Runner, Settings: set, Contract: contract, Examples: examples,
-		Timeout: s.d.ClaudeTimeout, MaxRepairs: maxRepairs, Catalog: catalog, ArtworkLimit: limit}, nil
+	return &scriptgen.Generator{Runner: s.d.Runner, Settings: set, AI: s.ai(), Contract: contract, Examples: examples,
+		Timeout: s.aiTimeout(), MaxRepairs: maxRepairs, Catalog: catalog, ArtworkLimit: limit}, nil
 }
 
-var stepLabel = map[string]string{"script": "Tạo script", "chat": "Sửa bằng Claude", "artwork": "Vẽ lại hình"}
+var stepLabel = map[string]string{"script": "Tạo script", "chat": "Sửa bằng AI", "artwork": "Vẽ lại hình"}
 
 // runClaude queues a Claude job; onCancel is the status the video returns to when canceled.
 func (s *Service) runClaude(videoID int64, kind string, req scriptgen.Request, onCancel store.Status) {
@@ -170,7 +170,12 @@ func (s *Service) claudeJob(ctx context.Context, videoID int64, kind string, req
 	if req.Current != nil && pipeline.EngineOf(req.Current) == pipeline.Engine3D {
 		req.Engine3D = true // chat edits keep the engine of the current version
 	}
-	gen, err := s.generator(req.Engine3D)
+	if req.Engine3D {
+		if req.Linked = scriptgen.HasLinked(s.d.Settings().Video3DRepo); req.Current != nil {
+			req.Linked = pipeline.IsLinked(req.Current)
+		}
+	}
+	gen, err := s.generator(req.Engine3D, req.Linked)
 	if err != nil {
 		return err
 	}

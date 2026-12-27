@@ -147,6 +147,12 @@ func (s *Service) Detail(videoID int64) (VideoDetail, error) {
 			dto.PreviewURL = media.FileURL(videoID, filepath.ToSlash(rel))
 			dto.PreviewShot = sl.Shot
 		}
+		if dto.Link = sl.Link; sl.Link != nil {
+			if png := filepath.Join(previewDir, "slides", fmt.Sprintf("%02d-link.png", i+1)); fileExists(png) {
+				rel, _ := filepath.Rel(dir, png)
+				dto.LinkURL = media.FileURL(videoID, filepath.ToSlash(rel))
+			}
+		}
 		if f := sc.PhotoFile(sl.ID); f != "" && filepath.IsLocal(f) {
 			dto.PhotoURL = media.FileURL(videoID, filepath.ToSlash(f))
 		}

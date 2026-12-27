@@ -145,6 +145,12 @@ type CardProps = {
   onSeek: (sec: number) => void; act: (p: Promise<unknown>) => Promise<unknown>;
 };
 
+/** How a linked 3D scene leads into the next one. */
+const linkNames: Record<string, string> = {
+  projectile: 'bay theo phát bắn', carry: 'nhân vật đi sang', follow: 'đi theo đoàn quân, con thuyền',
+  through: 'qua cổng thành', transform: 'vật tròn hoá thành vật tròn',
+};
+
 function SlideCard({index, s, videoId, busy, warnings, current, is3d, onSeek, act}: CardProps) {
   const [editing, setEditing] = useState(false);
   const [effectsOpen, setEffectsOpen] = useState(false);
@@ -304,6 +310,15 @@ function SlideCard({index, s, videoId, busy, warnings, current, is3d, onSeek, ac
         {!s.photoUrl && (s.photos ?? []).map(p => <div key={p.sha256} className="slide-credit small dim">{p.credit}</div>)}
         {!photoOpen && photoErr && <div className="banner error">{photoErr}</div>}
         {(s.artwork ?? []).length > 0 && <ArtworkStrip items={s.artwork} videoId={videoId} busy={busy}/>}
+        {s.link && (
+          <div className="slide-link">
+            {s.linkUrl && <img src={s.linkUrl} alt={`Đoạn nối từ cảnh ${index} sang cảnh ${index + 1}`}/>}
+            <div className="small">
+              <b>Nối sang cảnh {index + 1}: {linkNames[s.link.type] ?? s.link.type}</b>
+              {s.link.why && <div className="dim">{s.link.why}</div>}
+            </div>
+          </div>
+        )}
         <div className="slide-meta">
           {s.sceneSummary && <span>Hình: {s.sceneSummary}</span>}
           {s.timeHint && <span>Kịch bản: {s.timeHint}</span>}
@@ -362,7 +377,7 @@ function ArtworkStrip({items, videoId, busy}: {items: SlideDTO['artwork']; video
           <figcaption className="small">{a.title}</figcaption>
           {open === a.name ? (
             <div className="art-redraw">
-              <input type="text" value={note} placeholder="Góp ý (không bắt buộc)" aria-label="Góp ý cho Claude"
+              <input type="text" value={note} placeholder="Góp ý (không bắt buộc)" aria-label="Góp ý cho AI"
                      onChange={e => setNote(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') redraw(a.name); }}/>
               <button className="primary" disabled={sending || busy} onClick={() => redraw(a.name)}>Vẽ</button>
               <button onClick={() => setOpen('')}>Huỷ</button>

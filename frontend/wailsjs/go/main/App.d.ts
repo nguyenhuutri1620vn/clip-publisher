@@ -60,9 +60,13 @@ export function GetSettings():Promise<config.Settings>;
 
 export function GetVideo(arg1:number):Promise<service.VideoDetail>;
 
+export function HasAIKey(arg1:string):Promise<boolean>;
+
 export function Hide(arg1:number):Promise<void>;
 
 export function ImportExisting():Promise<number>;
+
+export function ListAIModels(arg1:config.Settings):Promise<Array<string>>;
 
 export function ListMusic():Promise<Array<string>>;
 
@@ -101,6 +105,8 @@ export function RunDoctor():Promise<Array<pipeline.Check>>;
 export function SaveCaption(arg1:number,arg2:string):Promise<void>;
 
 export function SaveSettings(arg1:config.Settings):Promise<void>;
+
+export function SetAIKey(arg1:string,arg2:string):Promise<void>;
 
 export function SetApproved(arg1:number,arg2:boolean):Promise<void>;
 

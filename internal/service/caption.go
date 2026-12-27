@@ -29,7 +29,7 @@ func (s *Service) episode(videoID int64) (int, error) {
 	return n, s.d.Store.SetEpisode(videoID, n)
 }
 
-// WriteCaption asks Claude for the post caption of a video's current script and saves it
+// WriteCaption asks the chosen model for the post caption of a video's current script and saves it
 // ("Ep N | text #hashtags"; the video gets the next episode number on its first caption).
 func (s *Service) WriteCaption(ctx context.Context, videoID int64) (string, error) {
 	v, err := s.d.Store.GetVideo(videoID)
@@ -50,7 +50,7 @@ func (s *Service) WriteCaption(ctx context.Context, videoID int64) (string, erro
 			in.Narration = append(in.Narration, sl.Narration)
 		}
 	}
-	w := &caption.Writer{Runner: s.d.Runner, Settings: s.d.Settings(), Timeout: s.d.ClaudeTimeout}
+	w := &caption.Writer{Runner: s.d.Runner, Settings: s.d.Settings(), AI: s.ai(), Timeout: s.aiTimeout()}
 	text, err := w.Write(ctx, in)
 	if err != nil {
 		return "", err
