@@ -19,14 +19,14 @@ export default function ChatPanel({d, busy, act}: Props) {
       <div className="tab-body">
         {d.chat.length === 0 && (
           <p className="dim">
-            Nói với Claude điều muốn đổi, ví dụ “cảnh 2 ngắn lại”, “hook gắt hơn”, “thêm một cảnh về khuôn đúc”.
+            Nói với AI điều muốn đổi, ví dụ “cảnh 2 ngắn lại”, “hook gắt hơn”, “thêm một cảnh về khuôn đúc”.
             Mỗi lần sửa thành một phiên bản script mới; bạn duyệt rồi render lại.
           </p>
         )}
         <div className="chat">
           {d.chat.map((m, i) => <div key={i} className={`msg ${m.role}`}>{m.text}</div>)}
-          {d.video.status === 'GENERATING_SCRIPT' && <div className="msg assistant dim">Claude đang sửa script…</div>}
-          {d.video.status === 'DRAWING_ARTWORK' && <div className="msg assistant dim">Claude đang vẽ hình mới…</div>}
+          {d.video.status === 'GENERATING_SCRIPT' && <div className="msg assistant dim">AI đang sửa script…</div>}
+          {d.video.status === 'DRAWING_ARTWORK' && <div className="msg assistant dim">AI đang vẽ hình mới…</div>}
           <div ref={end}/>
         </div>
       </div>

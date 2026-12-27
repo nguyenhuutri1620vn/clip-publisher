@@ -4,14 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"time"
 
-	"clip-publisher/internal/claudecli"
 	"clip-publisher/internal/config"
+	"clip-publisher/internal/llm"
 	"clip-publisher/internal/runner"
 	"clip-publisher/internal/scriptmodel"
 )
@@ -30,10 +27,11 @@ func (e *InvalidScriptError) Error() string {
 	return fmt.Sprintf("Script vẫn lỗi sau %d lần sửa", e.Rounds)
 }
 
-// Generator calls Claude to create or edit scripts.
+// Generator asks the chosen model to create or edit scripts.
 type Generator struct {
 	Runner     runner.Runner
 	Settings   config.Settings
+	AI         llm.Asker // nil = the one Settings names, without an API key
 	Contract   string
 	Examples   []string
 	Timeout    time.Duration
@@ -81,25 +79,11 @@ func (g *Generator) Generate(ctx context.Context, r Request, validate Validator)
 }
 
 func (g *Generator) call(ctx context.Context, prompt string) (*Output, error) {
-	c := runner.Cmd{
-		Name:    g.Settings.ClaudeBin,
-		Args:    append(append([]string(nil), claudecli.NoToolsArgs...), config.ClaudeModelArgs(g.Settings)...),
-		Stdin:   prompt,
-		Dir:     os.TempDir(), // neutral cwd: no project CLAUDE.md pulled into the prompt
-		Env:     runner.ChildEnv(os.Environ(), filepath.Dir(g.Settings.ClaudeBin)),
-		Timeout: g.Timeout,
-		OnStart: g.OnStart,
+	ai := g.AI
+	if ai == nil {
+		ai = llm.New(g.Settings, g.Runner, nil)
 	}
-	res, err := g.Runner.Run(ctx, c, nil)
-	switch {
-	case errors.Is(err, runner.ErrTimeout):
-		return nil, fmt.Errorf("Claude chạy quá thời gian (%s)", g.Timeout)
-	case err != nil:
-		return nil, fmt.Errorf("không chạy được Claude: %w", err)
-	case res.ExitCode != 0:
-		return nil, fmt.Errorf("Claude thoát với mã %d: %s", res.ExitCode, lastLine(res.Output))
-	}
-	text, err := ParseEnvelope([]byte(res.Output))
+	text, err := ai.Ask(ctx, llm.Request{Prompt: prompt, Timeout: g.Timeout, OnStart: g.OnStart})
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +93,7 @@ func (g *Generator) call(ctx context.Context, prompt string) (*Output, error) {
 func prettyJSON(raw json.RawMessage) (json.RawMessage, error) {
 	var buf bytes.Buffer
 	if err := json.Indent(&buf, raw, "", "  "); err != nil {
-		return nil, fmt.Errorf("script của Claude không phải JSON hợp lệ: %w", err)
+		return nil, fmt.Errorf("script AI trả về không phải JSON hợp lệ: %w", err)
 	}
 	buf.WriteByte('\n')
 	return buf.Bytes(), nil
@@ -127,9 +111,4 @@ func softenNarration(script json.RawMessage) json.RawMessage {
 		return script
 	}
 	return out
-}
-
-func lastLine(s string) string {
-	lines := bytes.Split(bytes.TrimSpace([]byte(s)), []byte("\n"))
-	return string(lines[len(lines)-1])
 }

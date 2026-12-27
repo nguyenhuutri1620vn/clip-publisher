@@ -30,10 +30,10 @@ func ExtractOutput(text string) (*Output, error) {
 	}
 	var o Output
 	if err := json.Unmarshal([]byte(obj), &o); err != nil {
-		return nil, fmt.Errorf("JSON của Claude không hợp lệ: %w", err)
+		return nil, fmt.Errorf("JSON của AI không hợp lệ: %w", err)
 	}
 	if len(o.Script) == 0 || string(o.Script) == "null" {
-		return nil, errors.New(`JSON của Claude thiếu "script"`)
+		return nil, errors.New(`JSON của AI thiếu "script"`)
 	}
 	if o.Notes.Slides == nil {
 		o.Notes.Slides = map[string]scriptmodel.SlideNote{}

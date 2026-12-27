@@ -23,8 +23,8 @@ func artworkDir(videoDir string) string { return filepath.Join(videoDir, "artwor
 func (s *Service) drawer(onStart func(int)) *artgen.Drawer {
 	set := s.d.Settings()
 	contract, _ := artgen.LoadContract(set.VideoRepo) // missing: prompts lack the guide, check still guards
-	return &artgen.Drawer{Runner: s.d.Runner, Settings: set, Contract: contract,
-		Timeout: s.d.ClaudeTimeout, MaxRepairs: maxRepairs, OnStart: onStart}
+	return &artgen.Drawer{Runner: s.d.Runner, Settings: set, AI: s.ai(), Contract: contract,
+		Timeout: s.aiTimeout(), MaxRepairs: maxRepairs, OnStart: onStart}
 }
 
 // drawnList is the artwork already in a video's folder, for the edit prompt.

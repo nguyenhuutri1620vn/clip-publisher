@@ -70,7 +70,7 @@ export function fmtRelative(iso: string): string {
 
 export const statusLabel: Record<string, string> = {
   DRAFT: 'Nháp',
-  GENERATING_SCRIPT: 'Claude đang viết…',
+  GENERATING_SCRIPT: 'AI đang viết…',
   DRAWING_ARTWORK: 'Đang vẽ hình',
   SCRIPT_REVIEW: 'Chờ duyệt script',
   RENDERING: 'Đang render',

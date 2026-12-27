@@ -65,7 +65,7 @@ func JSONObject(text string) (string, error) {
 	}
 	start, end := strings.Index(t, "{"), strings.LastIndex(t, "}")
 	if start < 0 || end <= start {
-		return "", errors.New("Claude không trả về JSON")
+		return "", errors.New("AI không trả về JSON")
 	}
 	return t[start : end+1], nil
 }

@@ -17,6 +17,7 @@ import (
 
 	"clip-publisher/internal/claudecli"
 	"clip-publisher/internal/config"
+	"clip-publisher/internal/llm"
 	"clip-publisher/internal/runner"
 )
 
@@ -154,12 +155,13 @@ func Compose(episode int, text string) string {
 	return WithEpisode(WithHashtags(text), episode)
 }
 
-// Writer calls Claude for captions.
+// Writer asks the chosen model for captions.
 type Writer struct {
 	Runner   runner.Runner
 	Settings config.Settings
+	AI       llm.Asker // nil = the one Settings names, without an API key
 	Timeout  time.Duration
-	Tries    int // Claude calls before giving up (default 3)
+	Tries    int // calls before giving up (default 3)
 }
 
 // Write returns a caption that passes Problems.
@@ -180,28 +182,15 @@ func (w *Writer) Write(ctx context.Context, in Input) (string, error) {
 		}
 		previous = Normalize(text)
 	}
-	return "", fmt.Errorf("Claude chưa viết được caption trong %d ký tự sau %d lần thử", MaxChars, tries)
+	return "", fmt.Errorf("AI chưa viết được caption trong %d ký tự sau %d lần thử", MaxChars, tries)
 }
 
 func (w *Writer) call(ctx context.Context, prompt string) (string, error) {
-	c := runner.Cmd{
-		Name:    w.Settings.ClaudeBin,
-		Args:    append(append([]string(nil), claudecli.NoToolsArgs...), config.ClaudeModelArgs(w.Settings)...),
-		Stdin:   prompt,
-		Dir:     os.TempDir(), // neutral cwd: no project CLAUDE.md pulled into the prompt
-		Env:     runner.ChildEnv(os.Environ(), filepath.Dir(w.Settings.ClaudeBin)),
-		Timeout: w.Timeout,
+	ai := w.AI
+	if ai == nil {
+		ai = llm.New(w.Settings, w.Runner, nil)
 	}
-	res, err := w.Runner.Run(ctx, c, nil)
-	switch {
-	case errors.Is(err, runner.ErrTimeout):
-		return "", fmt.Errorf("Claude chạy quá thời gian (%s)", w.Timeout)
-	case err != nil:
-		return "", fmt.Errorf("không chạy được Claude: %w", err)
-	case res.ExitCode != 0:
-		return "", fmt.Errorf("Claude thoát với mã %d: %s", res.ExitCode, claudecli.LastLine(res.Output))
-	}
-	text, err := claudecli.ParseEnvelope([]byte(res.Output))
+	text, err := ai.Ask(ctx, llm.Request{Prompt: prompt, Timeout: w.Timeout})
 	if err != nil {
 		return "", err
 	}
@@ -213,7 +202,7 @@ func (w *Writer) call(ctx context.Context, prompt string) (string, error) {
 		Caption string `json:"caption"`
 	}
 	if err := json.Unmarshal([]byte(obj), &out); err != nil || strings.TrimSpace(out.Caption) == "" {
-		return "", errors.New(`Claude không trả về "caption"`)
+		return "", errors.New(`AI không trả về "caption"`)
 	}
 	return out.Caption, nil
 }

@@ -65,7 +65,7 @@ export default function NewVideo({onCreated}: {onCreated: (id: number) => void})
       <div className="page-head"><h2>Video mới</h2></div>
       <p className="dim">
         Dán kịch bản theo từng cảnh: Thời gian, Hình ảnh, Chữ trên hình, Lời đọc. Một ý tưởng ngắn cũng được.
-        Claude sẽ viết script, bạn duyệt rồi mới render.
+        AI sẽ viết script, bạn duyệt rồi mới render.
       </p>
       <div className="new-form">
         <div className="engine-switch" role="radiogroup" aria-label="Kiểu video">
@@ -79,7 +79,7 @@ export default function NewVideo({onCreated}: {onCreated: (id: number) => void})
           </button>
           <span className="dim small">
             {engine === '3d'
-              ? 'Camera bay trong cảnh 3D (thành, cổng, trống đồng, núi…), chưa có nhân vật.'
+              ? 'Phim 3D có nhân vật; mỗi cảnh dẫn thẳng sang cảnh sau (viên đạn bay, sứ giả lên đường, cổng thành mở…). Render lâu hơn 2D.'
               : 'Tranh sơn mài 2D có nhân vật và hoạt cảnh.'}
           </span>
         </div>
@@ -105,7 +105,7 @@ export default function NewVideo({onCreated}: {onCreated: (id: number) => void})
             </span>
           </label>
           <button className="primary" disabled={busy || !text.trim()} onClick={create}>
-            {busy && !scan ? 'Đang gửi cho Claude…' : 'Tạo script'}
+            {busy && !scan ? 'Đang gửi cho AI…' : 'Tạo script'}
           </button>
         </div>
         {err && <div className="banner error">{err}</div>}
@@ -115,7 +115,7 @@ export default function NewVideo({onCreated}: {onCreated: (id: number) => void})
         <div className="batch-head">
           <div>
             <strong>Nhập nhiều kịch bản từ thư mục</strong>
-            <div className="dim small">Mỗi file .md hoặc .txt thành một video, dùng giọng và nhạc chọn ở trên. Claude viết lần lượt từng script.</div>
+            <div className="dim small">Mỗi file .md hoặc .txt thành một video, dùng giọng và nhạc chọn ở trên. AI viết lần lượt từng script.</div>
           </div>
           <button onClick={pickFolder} disabled={busy}>{scan ? 'Chọn thư mục khác…' : 'Chọn thư mục…'}</button>
         </div>

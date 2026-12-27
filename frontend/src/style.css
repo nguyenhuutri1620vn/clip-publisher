@@ -96,7 +96,7 @@ button.danger { color: var(--red); }
 button.link { background: none; border: none; box-shadow: none; padding: 0; color: var(--accent); }
 button.link:disabled { color: var(--label-3); }
 
-textarea, input[type="text"], input[type="number"], select {
+textarea, input[type="text"], input[type="password"], input[type="number"], select {
   background: var(--field-bg);
   border: 0.5px solid var(--control-border);
   border-radius: var(--r-sm);
@@ -105,7 +105,7 @@ textarea, input[type="text"], input[type="number"], select {
   --wails-draggable: no-drag;
 }
 select { padding: 3px 6px; box-shadow: var(--control-shadow); background: var(--control-bg); }
-textarea:focus, input[type="text"]:focus, select:focus, button:focus-visible {
+textarea:focus, input[type="text"]:focus, input[type="password"]:focus, select:focus, button:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--accent) 45%, transparent);
 }
@@ -289,7 +289,7 @@ summary { cursor: default; color: var(--label-2); font-size: 11px; }
 /* settings: grouped form like System Settings */
 .settings { max-width: 680px; display: flex; flex-direction: column; gap: 16px; }
 .group { background: var(--card); border-radius: var(--r-md); box-shadow: 0 0 0 0.5px var(--separator); }
-.group-row { display: grid; grid-template-columns: 220px 1fr; gap: 12px; align-items: center; padding: 8px 12px; }
+.group-row { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 12px; }
 .group-row + .group-row { border-top: 0.5px solid var(--separator); }
 .group-row input, .group-row select { width: 100%; }
 .group-row .hint { grid-column: 2; margin-top: -4px; }
@@ -338,6 +338,8 @@ button.destructive { background: var(--red); color: #fff; border-color: transpar
 .photo-card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-sm); }
 .slide-credit { margin-top: 4px; }
 
+.slide-link { display: flex; gap: 10px; align-items: center; margin: 6px 0; }
+.slide-link img { width: 54px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 4px; flex: none; }
 .slide-photo { display: flex; gap: 10px; align-items: center; margin-top: 8px; padding: 8px;
   border: 0.5px solid var(--separator); border-radius: 6px; }
 .slide-photo img { width: 72px; height: 72px; object-fit: cover; border-radius: 4px; flex: none; }
@@ -357,7 +359,8 @@ button.link.danger { color: var(--red); }
 
 /* Voice / music picker with its "Nghe thử" button */
 .picker { display: flex; gap: 8px; align-items: center; min-width: 0; }
-.picker select { flex: 1; min-width: 0; }
+.picker select, .picker input { flex: 1; min-width: 0; }
+.picker button { white-space: nowrap; }
 .preview { display: inline-flex; gap: 8px; align-items: center; white-space: nowrap; }
 .error-text { color: var(--red); }
 

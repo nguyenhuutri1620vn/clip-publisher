@@ -146,7 +146,7 @@ func RepairPrompt(c Contract, s Spec, scenes string, current []byte, errs []stri
 // ReviewPrompt asks Claude to look at the preview PNG (Read tool only) and fix what reads badly.
 func ReviewPrompt(c Contract, s Spec, png string, current []byte) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Open %s with the Read tool. It is a preview of the artwork below, drawn by the renderer.\n", png)
+	fmt.Fprintf(&b, "Open %s with the Read tool, or look at it if it is attached. It is a preview of the artwork below, drawn by the renderer.\n", png)
 	fmt.Fprintf(&b, "Compare it with the brief: %s\n", s.Brief)
 	b.WriteString("Reply {\"ok\": true} if it reads clearly at phone size and matches the brief.\n")
 	b.WriteString("Otherwise reply the complete corrected artwork object. Reply JSON only.\n\n")

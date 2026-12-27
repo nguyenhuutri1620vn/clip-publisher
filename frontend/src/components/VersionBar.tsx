@@ -1,6 +1,6 @@
 import {api, VideoDetail} from '../api';
 
-const author: Record<string, string> = {claude: 'Claude', manual: 'Sửa tay', restore: 'Khôi phục', import: 'Import'};
+const author: Record<string, string> = {claude: 'AI', manual: 'Sửa tay', restore: 'Khôi phục', import: 'Import'};
 const fieldName: Record<string, string> = {title: 'tiêu đề', subtitle: 'phụ đề', narration: 'lời đọc', scene: 'hình', other: 'khác'};
 
 type Props = {d: VideoDetail; busy: boolean; act: (p: Promise<unknown>) => Promise<unknown>};

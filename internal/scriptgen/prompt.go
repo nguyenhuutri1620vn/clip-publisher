@@ -23,8 +23,10 @@ type Request struct {
 	ArtworkLimit int    // most new drawings Claude may ask for
 	Drawn        string // artwork already drawn for this video (edits), one per line
 
-	// Engine3D asks for a make-video-3d script (schema "3d-1.0") instead of a history-shorts one.
+	// Engine3D asks for a make-video-3d script instead of a history-shorts one.
 	Engine3D bool
+	// Linked asks for a linked film (schema "3d-2.0"), the newer kind of 3D script. Only with Engine3D.
+	Linked bool
 }
 
 const maxChat = 10
@@ -58,7 +60,9 @@ Rules:
     [pause]; keep "at" + "for" of each move at most that estimate minus 0.5 s (a 13-word line with one 300 ms pause
     is about 3.6 s: "for" at most 3). Never give every slide the same "for" without checking its narration.
   - Shot "transition": "cut", "dissolve", {"kind": "match", "from": "<actor of previous shot>", "to": "<actor of this shot>"}
-    or {"kind": "follow", "direction": "left|right|up|down"}. Transitions never add time.
+    or {"kind": "follow", "direction": "left|right|up|down"}. Transitions never add time. Lead the eye from shot to
+    shot: "match" when both shots hold the same person or thing (give it an "id" in both), "follow" in the direction of
+    a march, a boat or an arrow that goes on. Keep "dissolve" for a real break in time or subject.
   - A slide without "shot" is its own one-slide shot with its own "scene" (and "transition": "cut" or "dissolve" only).
   - Keep every head inside the picture. The picture shows canvas y 290-1150 (camera home: x 540, y 720, scale 1);
     a standing figure's head and headdress reach about 1.1 x "height" above its "baseline", so keep "height" at
@@ -103,6 +107,46 @@ func artworkRules(limit int) string {
 	}
 	return fmt.Sprintf(newArtworkRules, limit)
 }
+
+// rulesLinked replace rules for linked films: the CONTRACT is make-video-3d's docs/contract-3d-2.md.
+const rulesLinked = `You write script.json files for "make-video-3d" (scene3d), a program that films sculpted people in full 3D sets
+as 1080x1920 Vietnamese-history short videos. A film is ONE continuous journey: something in each scene carries the
+picture into the next one. The owner writes scenes in Vietnamese like:
+  CẢNH n / Thời gian / Hình ảnh / Chữ trên hình / Lời đọc
+
+Reply with ONE JSON object and nothing else (no prose, no code fences):
+{"script": <the complete script.json>, "notes": {"slides": {"<slide id>": {"note": "...", "time_hint": "..."}}}, "summary": "<one short Vietnamese sentence describing what you did or changed>", "new_artwork": []}
+
+How to work:
+1. Read the whole INPUT first and find what drives the story from scene to scene: an order that is carried, a troop that
+   marches, a shot that is fired, a gate that opens, a boat that sails on, a day that dawns.
+2. Write one slide per scene. For every pair of slides choose the "link" that shows this cause, and make sure the person
+   or thing it names is in both slides as the CONTRACT asks. Write the cause in "why" (Vietnamese). When a person goes
+   from one scene to the next, give them the same "id" in both.
+3. Then choose place, cast, props and sky so that the picture shows what the narration says.
+
+Rules:
+- "schema_version": "3d-2.0". Follow the CONTRACT exactly; use only the places, roles, actions, props, links and fields it defines. Never give coordinates.
+- At least 60% of the joints are links other than "dissolve"; never the same link more than twice in a row. A story with a
+  battle has one "projectile" (two at most), from a soldier, archer or cannon to a THING of the enemy: a flag, a boat, a gate. Never at a person.
+- Links stage what the narration says; they never invent history. When two scenes are far apart in time or subject, use "dissolve".
+- Weapons of the time: "soldier" (matchlock) and "cannon" only for stories after about 1400; before that use "archer" and "general".
+- Leave "shot", "at" and "facing" out unless the owner asks for a certain picture: the renderer places people and camera.
+- Show what people do, not a row of people standing: a meal is a "feast" with soldiers whose action is "sit"; a march walks; a council bows and points.
+- Two to four entries in "cast" tell most scenes; use "count" for a troop. Vary place and people from slide to slide.
+- "Chữ trên hình" -> slide "title" (2-6 words) and "subtitle"; "Lời đọc" -> "narration" (Vietnamese, max 600 chars).
+- Figures are generic roles, never portraits; when "Hình ảnh" asks for a specific likeness, use the closest role and say so in notes.slides.<id>.note.
+- "Thời gian" goes ONLY into notes.slides.<id>.time_hint (verbatim, e.g. "0:04 – 0:12"); never into the script.
+- Each slide "id" is a Vietnamese slug without diacritics matching ^[a-z0-9][a-z0-9_-]{0,31}$, unique.
+- Never write narration words in ALL CAPITALS (the voice engine reads them as English); capitals are fine in "title".
+- A narration must be speakable in 0.3–14 seconds (about 40 syllables max); a slide lasts at most 15 s. Split long scenes.
+- Legendary or unverified statements get "claim": true. Fill "sources" with real citations you are confident exist.
+  Append "[CẦN KIỂM TRA: <what to verify>]" to every source or detail (numbers, years, pages) you are not certain of.
+  Never remove an existing "[CẦN KIỂM TRA" marker or "claim" flag.
+- When "Hình ảnh" asks for a real photo or a specific artifact, use the closest props and say so in
+  notes.slides.<id>.note, including the words "cần ảnh thật" when a real photo is wanted. AI images are never evidence.
+- "new_artwork" is always [].
+- Write "why", notes and summary in Vietnamese.`
 
 const editRules = `You are editing CURRENT SCRIPT. Apply the INSTRUCTION; keep every slide the instruction does not concern
 byte-identical (same id, same fields). Keep existing notes for unchanged slides. Return the complete script.`
@@ -212,9 +256,12 @@ func BuildPrompt(contract string, examples []string, r Request) string {
 		b.WriteString("\n\n===== " + title + " =====\n")
 		b.WriteString(strings.TrimSpace(body))
 	}
-	if r.Engine3D {
+	switch {
+	case r.Engine3D && r.Linked:
+		b.WriteString(rulesLinked)
+	case r.Engine3D:
 		b.WriteString(rules3D)
-	} else {
+	default:
 		b.WriteString(rules)
 	}
 	if r.Current != nil {

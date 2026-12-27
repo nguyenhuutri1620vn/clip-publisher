@@ -7,6 +7,9 @@ export namespace config {
 	    voice_bin: string;
 	    claude_bin: string;
 	    claude_model: string;
+	    ai_provider: string;
+	    ai_model: string;
+	    ai_base_url: string;
 	    workspace: string;
 	    default_voice: string;
 	    default_music: string;
@@ -30,6 +33,9 @@ export namespace config {
 	        this.voice_bin = source["voice_bin"];
 	        this.claude_bin = source["claude_bin"];
 	        this.claude_model = source["claude_model"];
+	        this.ai_provider = source["ai_provider"];
+	        this.ai_model = source["ai_model"];
+	        this.ai_base_url = source["ai_base_url"];
 	        this.workspace = source["workspace"];
 	        this.default_voice = source["default_voice"];
 	        this.default_music = source["default_music"];
@@ -218,6 +224,24 @@ export namespace scriptmodel {
 		    }
 		    return a;
 		}
+	}
+	export class Link {
+	    type: string;
+	    by: string;
+	    to: string;
+	    why: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Link(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.type = source["type"];
+	        this.by = source["by"];
+	        this.to = source["to"];
+	        this.why = source["why"];
+	    }
 	}
 	
 	export class SlideChange {
@@ -437,6 +461,10 @@ export namespace service {
 	    step: string;
 	    voiceDone: number;
 	    voiceId: string;
+	    renderPart: string;
+	    renderDone: number;
+	    renderTotal: number;
+	    leftSec: number;
 	    videoId: number;
 	    kind: string;
 	    voiceTotal: number;
@@ -453,6 +481,10 @@ export namespace service {
 	        this.step = source["step"];
 	        this.voiceDone = source["voiceDone"];
 	        this.voiceId = source["voiceId"];
+	        this.renderPart = source["renderPart"];
+	        this.renderDone = source["renderDone"];
+	        this.renderTotal = source["renderTotal"];
+	        this.leftSec = source["leftSec"];
 	        this.videoId = source["videoId"];
 	        this.kind = source["kind"];
 	        this.voiceTotal = source["voiceTotal"];
@@ -519,6 +551,8 @@ export namespace service {
 	    estSeconds: number;
 	    previewUrl: string;
 	    previewShot: string;
+	    link?: scriptmodel.Link;
+	    linkUrl: string;
 	    startSec: number;
 	    rawJson: string;
 	    shot: string;
@@ -547,6 +581,8 @@ export namespace service {
 	        this.estSeconds = source["estSeconds"];
 	        this.previewUrl = source["previewUrl"];
 	        this.previewShot = source["previewShot"];
+	        this.link = this.convertValues(source["link"], scriptmodel.Link);
+	        this.linkUrl = source["linkUrl"];
 	        this.startSec = source["startSec"];
 	        this.rawJson = source["rawJson"];
 	        this.shot = source["shot"];

@@ -18,19 +18,37 @@ const (
 	Engine3D Engine = "3d"
 )
 
-// Schema3D is the schema_version of 3D scripts that the app writes.
-const Schema3D = "3d-1.0"
+// Schemas of make-video-3d: the first engine (sets of simple objects) and linked films, in which
+// something in a scene carries the picture into the next one. New 3D videos are linked films when
+// the installed make-video-3d knows them.
+const (
+	Schema3D     = "3d-1.0"
+	SchemaLinked = "3d-2.0"
+)
 
 // Is3DVersion reports whether a schema_version belongs to the 3D renderer.
 func Is3DVersion(v string) bool { return strings.HasPrefix(v, "3d-") }
 
-// EngineOf reads the schema_version of script bytes; anything unreadable is 2D (the 2D validator
-// then reports the problem as before).
-func EngineOf(script []byte) Engine {
+// IsLinkedVersion reports whether a schema_version is a linked film (drawn by Blender).
+func IsLinkedVersion(v string) bool { return strings.HasPrefix(v, "3d-2.") }
+
+// IsLinked is IsLinkedVersion for script bytes.
+func IsLinked(script []byte) bool { return IsLinkedVersion(schemaOf(script)) }
+
+func schemaOf(script []byte) string {
 	var head struct {
 		SchemaVersion string `json:"schema_version"`
 	}
-	if json.Unmarshal(script, &head) == nil && Is3DVersion(head.SchemaVersion) {
+	if json.Unmarshal(script, &head) != nil {
+		return ""
+	}
+	return head.SchemaVersion
+}
+
+// EngineOf reads the schema_version of script bytes; anything unreadable is 2D (the 2D validator
+// then reports the problem as before).
+func EngineOf(script []byte) Engine {
+	if Is3DVersion(schemaOf(script)) {
 		return Engine3D
 	}
 	return Engine2D

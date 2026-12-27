@@ -9,6 +9,9 @@ const renderSteps = [
   {key: 'render', label: 'Render video'},
 ];
 
+/** What make-video-3d says it is doing inside the render step. */
+const renderParts: Record<string, string> = {figures: 'nặn nhân vật', frames: 'khung hình', slides: 'cảnh'};
+
 function useTicker(base: number) {
   const [start] = useState(() => Date.now() - base * 1000);
   const [now, setNow] = useState(Date.now());
@@ -25,12 +28,12 @@ export default function RenderProgress({kind, progress, log, detail}: {kind: 'cl
   if (kind === 'claude') {
     return (
       <div className="progress-card">
-        <div className="progress-title">{detail || 'Claude đang viết script…'}</div>
+        <div className="progress-title">{detail || 'AI đang viết script…'}</div>
         <div className="bigtime">{fmtDuration(elapsed) || '0:00'}</div>
         <p className="dim small" style={{margin: 0}}>
           {detail
-            ? 'Claude vẽ những đồ vật, tình tiết mà thư viện chưa có, 2 hình một lúc, mỗi hình 1–3 phút. Hình hỏng sẽ dùng hình có sẵn.'
-            : 'Thường mất 1–3 phút. Script sai cấu trúc sẽ được gửi lại cho Claude sửa, tối đa 3 lần.'}
+            ? 'AI vẽ những đồ vật, tình tiết mà thư viện chưa có, 2 hình một lúc, mỗi hình 1–3 phút. Hình hỏng sẽ dùng hình có sẵn.'
+            : 'Thường mất 1–3 phút. Script sai cấu trúc sẽ được gửi lại cho AI sửa, tối đa 3 lần.'}
         </p>
       </div>
     );
@@ -59,6 +62,9 @@ export default function RenderProgress({kind, progress, log, detail}: {kind: 'cl
                   ? ` ${Math.min(progress.voiceDone, progress.voiceTotal)}/${progress.voiceTotal}`
                   : ' (đã có sẵn)';
                 if (state === 'now' && progress.voiceId) label += ` · cảnh ${progress.voiceId}`;
+              }
+              if (s.key === 'render' && state === 'now' && progress && progress.renderTotal > 0) {
+                label += ` · ${renderParts[progress.renderPart] ?? ''} ${progress.renderDone}/${progress.renderTotal}`;
               }
               return (
                 <li key={s.key} className={state}>

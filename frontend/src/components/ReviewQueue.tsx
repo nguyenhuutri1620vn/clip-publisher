@@ -48,7 +48,7 @@ export default function ReviewQueue({videos, onExit, onDelete}: {
           break;
         case 'r':
           setChat(c => c + 1);
-          flash('Gõ yêu cầu sửa cho Claude rồi gửi; Esc để quay lại dùng phím tắt.');
+          flash('Gõ yêu cầu sửa cho AI rồi gửi; Esc để quay lại dùng phím tắt.');
           break;
         case ' ': {
           e.preventDefault();

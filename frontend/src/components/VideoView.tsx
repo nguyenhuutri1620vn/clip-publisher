@@ -140,7 +140,7 @@ export default function VideoView({id, onGone, onDelete, chatRequest = 0}: {
           {v.editable && (
             <nav className="tabs"><div className="tabs-inner">
               <button className={tab === 'script' ? 'on' : ''} onClick={() => setTab('script')}>Script</button>
-              <button className={tab === 'chat' ? 'on' : ''} onClick={() => setTab('chat')}>Chat với Claude</button>
+              <button className={tab === 'chat' ? 'on' : ''} onClick={() => setTab('chat')}>Chat với AI</button>
               <button className={tab === 'versions' ? 'on' : ''} onClick={() => setTab('versions')}>
                 Phiên bản ({d.versions.length})
               </button>
