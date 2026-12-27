@@ -8,7 +8,7 @@ type Version struct {
 	N          int
 	ScriptPath string
 	NotesPath  string
-	Author     string // "claude" | "manual" | "import" | "restore"
+	Author     string // "claude" | "manual" | "import" | "restore" | "auto"
 	Summary    string
 	CreatedAt  time.Time
 }

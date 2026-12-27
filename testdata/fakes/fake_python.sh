@@ -17,9 +17,11 @@
 #        $FAKE_NO_REMIX: no such command, $FAKE_REMIX_ARGV records the arguments)
 #   tools/make_video.py --script S --work W --out O ... → prints make_video-like "$ " lines,
 #        writes O and O's report; $FAKE_MV_SLEEP sleeps before the render step; exits $FAKE_MV_EXIT
-out=""; work=""; music=""; preview=0; dir=""; name=""
+#        $FAKE_MV_ERR ({script} as above) is printed by the render step, which then exits 3
+#        (FAKE_MV_ERR_ONCE=<file>: only once, while <file> does not exist)
+out=""; work=""; music=""; preview=0; dir=""; name=""; script=""
 for a in "$@"; do
-  case "$prev" in --out) out="$a";; --work) work="$a";; --music) music="$a";; --dir) dir="$a";; --name) name="$a";; esac
+  case "$prev" in --script) script="$a";; --out) out="$a";; --work) work="$a";; --music) music="$a";; --dir) dir="$a";; --name) name="$a";; esac
   [ "$a" = "--preview" ] && preview=1
   prev="$a"
 done
@@ -96,6 +98,11 @@ if [ "$1" = "tools/make_video.py" ]; then
   [ -n "$FAKE_MV_SLEEP" ] && sleep "$FAKE_MV_SLEEP"
   echo "\$ python -m history_shorts audio-manifest --narration $work"
   echo "\$ python -m history_shorts render --script x --out $out --music $music"
+  if [ -n "$FAKE_MV_ERR" ] && [ ! -f "${FAKE_MV_ERR_ONCE:-/nonexistent}" ]; then
+    [ -n "$FAKE_MV_ERR_ONCE" ] && touch "$FAKE_MV_ERR_ONCE"
+    printf '%s\n' "$FAKE_MV_ERR" | sed "s|{script}|$(basename "$script")|g"
+    echo "1 errors, 0 warnings"; exit 3
+  fi
   if [ "${FAKE_MV_EXIT:-0}" != 0 ]; then echo "ERROR ffmpeg failed: boom"; exit $FAKE_MV_EXIT; fi
   mkdir -p "$(dirname "$out")"
   echo mp4 > "$out"
